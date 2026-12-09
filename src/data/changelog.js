@@ -5,6 +5,20 @@ import manifest from '../../manifest.json';
 
 export const CHANGELOG = Object.freeze([
 {
+  version: '1.12.11',
+  date: '2026-12-09',
+  changes: {
+    tr: [
+      'OpenRouter listesinden Ling 3.2 Flash kaldırıldı; Ling seçili oturumlar varsayılan modele döner',
+      'Muse modelinin adı "Muse Ember 1.1" olarak kısaltıldı',
+    ],
+    en: [
+      'Ling 3.2 Flash removed from the OpenRouter list; sessions with Ling selected switch to the default model',
+      'The Muse model label is now "Muse Ember 1.1"',
+    ],
+  },
+},
+{
   version: '1.12.10',
   date: '2026-12-09',
   changes: {
