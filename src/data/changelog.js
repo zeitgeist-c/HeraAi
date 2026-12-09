@@ -5,6 +5,22 @@ import manifest from '../../manifest.json';
 
 export const CHANGELOG = Object.freeze([
 {
+  version: '1.12.10',
+  date: '2026-12-09',
+  changes: {
+    tr: [
+      'Meta Muse Ember 1.1 (free) OpenRouter listesinin ilk sırasına eklendi; mevcut seçim ve diğer modellerin sırası korundu',
+      'Yardımcı model bulunamadığında yedek zinciri Muse Ember ile başlar',
+      '13 dildeki kullanılmayan model paneli metinleri kaldırıldı',
+    ],
+    en: [
+      'Meta Muse Ember 1.1 (free) added at the top of the OpenRouter list; existing order and default choice preserved',
+      'The OpenRouter fallback chain now starts with Muse Ember',
+      'Unused model panel strings removed from all 13 locales',
+    ],
+  },
+},
+{
   version: '1.12.8',
   date: '2026-11-25',
   changes: {
