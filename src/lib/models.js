@@ -23,6 +23,7 @@ export const RETIRED_MODEL_IDS = Object.freeze([
   'gpt-oss:120b',
   'nemotron-3-super',
   'gemma4:31b',
+  'inclusionai/ling-3.2-flash:free',
 ])
 
 const geminiModel = (modelId, label, speed, routing = {}) => ({
@@ -50,7 +51,7 @@ export const MODEL_CATALOG = Object.freeze([
     key: `${PROVIDERS.OPENROUTER}:meta/muse-ember-1.1:free`,
     provider: PROVIDERS.OPENROUTER,
     modelId: 'meta/muse-ember-1.1:free',
-    label: 'Meta Muse Ember 1.1 (free)',
+    label: 'Muse Ember 1.1',
     speed: 'medium',
     routing: { quality: 3, coding: 3 },
     capabilities: {
@@ -80,19 +81,6 @@ export const MODEL_CATALOG = Object.freeze([
     label: 'Nemotron 3.5 Super VL',
     speed: 'medium',
     routing: { quality: 4, coding: 4 },
-    capabilities: {
-      supportsImage: true,
-      supportsPdf: false,
-      supportsUrlContext: false,
-    },
-  },
-  {
-    key: `${PROVIDERS.OPENROUTER}:inclusionai/ling-3.2-flash:free`,
-    provider: PROVIDERS.OPENROUTER,
-    modelId: 'inclusionai/ling-3.2-flash:free',
-    label: 'Ling 3.2 Flash',
-    speed: 'fast',
-    routing: { quality: 2, coding: 2 },
     capabilities: {
       supportsImage: true,
       supportsPdf: false,

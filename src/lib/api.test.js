@@ -1087,7 +1087,7 @@ describe('model selection', () => {
     mocks.generateContentStreamMock.mockResolvedValue(geminiStream('ok'))
   })
 
-  it('exports the 7 supported model ids with DEFAULT_MODEL as gemini-3.5-flash-lite', () => {
+  it('exports the 6 supported model ids with DEFAULT_MODEL as gemini-3.5-flash-lite', () => {
     expect(DEFAULT_MODEL).toBe('gemini-3.5-flash-lite')
     expect(MODELS).toEqual([
       'gemini-3.5-flash-lite',
@@ -1096,8 +1096,7 @@ describe('model selection', () => {
       'meta/muse-ember-1.1:free',
       'nvidia/nemotron-3.5-lightning:free',
       'nvidia/nemotron-3.5-super-vl:free',
-      'inclusionai/ling-3.2-flash:free',
-    ])
+      ])
   })
 
   it('passes the selected model into generateContentStream for streamChat', async () => {

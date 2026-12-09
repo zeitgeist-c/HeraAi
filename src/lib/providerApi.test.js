@@ -148,7 +148,7 @@ describe('OpenRouter provider adapter', () => {
     global.fetch
       .mockRejectedValueOnce(new TypeError('Failed to fetch'))
       .mockResolvedValueOnce(streamResponse([
-        'data: {"model":"meta/muse-ember-1.1:free","choices":[{"delta":{"content":"recovered"}}]}\n\n',
+        'data: {"model":"nvidia/nemotron-3.5-lightning:free","choices":[{"delta":{"content":"recovered"}}]}\n\n',
       ]))
 
     const events = await collect(streamRemoteProvider(
@@ -158,7 +158,7 @@ describe('OpenRouter provider adapter', () => {
       keys,
       undefined,
       null,
-      'inclusionai/ling-3.2-flash:free',
+      'nvidia/nemotron-3.5-super-vl:free',
     ))
 
     expect(global.fetch).toHaveBeenCalledTimes(2)
