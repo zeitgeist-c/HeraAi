@@ -149,11 +149,15 @@ Then load the built folder as an unpacked extension:
 2. `Load unpacked` → pick `dist/`.
 3. Open the side panel from the toolbar.
 
-Tests:
+Tests (51 files, 1035 tests):
 
 ```powershell
-npx vitest run
+npm run test:run      # watch mode: npm test
+npm run lint          # eslint must be clean
 ```
+
+The `functions/` gateway has its own manifest — run `npm ci` inside
+`functions/` before `npm test` there.
 
 ## Known limits
 

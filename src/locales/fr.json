@@ -479,18 +479,6 @@
     "crash_message": "Une erreur inattendue est survenue. Veuillez essayer de recharger l'extension.",
     "reload": "Recharger"
   },
-  "models_panel": {
-    "title": "Mes modèles",
-    "description": "Récupérez les catalogues avec vos clés API et choisissez des modèles pour la conversation. Leur présence dans la liste ne garantit ni l'accès ni une utilisation gratuite. Les choix sont enregistrés dans ce navigateur.",
-    "loading": "Récupération des modèles…",
-    "search": "Rechercher des modèles ou des fournisseurs",
-    "refreshed": "Dernière actualisation : {{date}}",
-    "refresh_error": "Certains catalogues n'ont pas pu être actualisés : {{providers}}. Les entrées précédentes ont été conservées.",
-    "save_error": "Impossible de charger ou d'enregistrer les paramètres des modèles.",
-    "keep_one": "Gardez au moins un modèle sélectionné.",
-    "paid": "Payant",
-    "image": "Images"
-  },
   "cloud_quota": {
     "owner": "Propriétaire du compte : exempté des quotas utilisateur.",
     "usage": "Synchronisations cloud aujourd'hui : {{used}} / {{limit}}",

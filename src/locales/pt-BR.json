@@ -479,18 +479,6 @@
     "crash_message": "Ocorreu um erro inesperado. Tente recarregar a extensão.",
     "reload": "Recarregar"
   },
-  "models_panel": {
-    "title": "Meus modelos",
-    "description": "Busque catálogos usando suas chaves de API e escolha modelos para o chat. Estar na lista não garante acesso nem uso gratuito. As escolhas são salvas neste navegador.",
-    "loading": "Buscando modelos…",
-    "search": "Buscar modelos ou provedores",
-    "refreshed": "Última atualização: {{date}}",
-    "refresh_error": "Alguns catálogos não puderam ser atualizados: {{providers}}. As entradas anteriores foram mantidas.",
-    "save_error": "Não foi possível carregar ou salvar as configurações de modelos.",
-    "keep_one": "Mantenha pelo menos um modelo selecionado.",
-    "paid": "Pago",
-    "image": "Imagens"
-  },
   "cloud_quota": {
     "owner": "Proprietário da conta: isento das cotas de usuário.",
     "usage": "Sincronizações na nuvem hoje: {{used}} / {{limit}}",

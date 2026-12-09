@@ -66,7 +66,7 @@ describe('OpenRouter provider adapter', () => {
 
   it('parses fragmented SSE frames, comments, DONE and resolved model data', async () => {
     global.fetch.mockResolvedValue(streamResponse([
-      ': keepalive\n\ndata: {"model":"nvidia/nemotron-3.5-lightning:free","choices":[{"delta":{"content":"Hel',
+      ': keepalive\n\ndata: {"model":"meta/muse-ember-1.1:free","choices":[{"delta":{"content":"Hel',
       'lo"}}]}\n\ndata: {"choices":[{"delta":{"content":" world"}}]}\n\ndata: [DONE]\n\n',
     ]))
 
@@ -148,7 +148,7 @@ describe('OpenRouter provider adapter', () => {
     global.fetch
       .mockRejectedValueOnce(new TypeError('Failed to fetch'))
       .mockResolvedValueOnce(streamResponse([
-        'data: {"model":"nvidia/nemotron-3.5-lightning:free","choices":[{"delta":{"content":"recovered"}}]}\n\n',
+        'data: {"model":"meta/muse-ember-1.1:free","choices":[{"delta":{"content":"recovered"}}]}\n\n',
       ]))
 
     const events = await collect(streamRemoteProvider(
@@ -162,7 +162,7 @@ describe('OpenRouter provider adapter', () => {
     ))
 
     expect(global.fetch).toHaveBeenCalledTimes(2)
-    expect(JSON.parse(global.fetch.mock.calls[1][1].body).model).toBe('nvidia/nemotron-3.5-lightning:free')
+    expect(JSON.parse(global.fetch.mock.calls[1][1].body).model).toBe('meta/muse-ember-1.1:free')
     expect(events).toContainEqual({ event: 'chunk', data: { text: 'recovered' } })
     expect(events.some(event => event.event === 'error')).toBe(false)
   })

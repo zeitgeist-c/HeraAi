@@ -47,6 +47,19 @@ export const MODEL_CATALOG = Object.freeze([
   geminiModel('gemini-3.6-flash', 'Gemini 3.6 Flash', 'medium', { quality: 3, coding: 3 }),
   geminiModel('gemini-4-hydrogen', 'Gemini 4 Hydrogen', 'slow', { quality: 5, coding: 4 }),
   {
+    key: `${PROVIDERS.OPENROUTER}:meta/muse-ember-1.1:free`,
+    provider: PROVIDERS.OPENROUTER,
+    modelId: 'meta/muse-ember-1.1:free',
+    label: 'Meta Muse Ember 1.1 (free)',
+    speed: 'medium',
+    routing: { quality: 3, coding: 3 },
+    capabilities: {
+      supportsImage: true,
+      supportsPdf: false,
+      supportsUrlContext: false,
+    },
+  },
+  {
     key: `${PROVIDERS.OPENROUTER}:nvidia/nemotron-3.5-lightning:free`,
     provider: PROVIDERS.OPENROUTER,
     modelId: 'nvidia/nemotron-3.5-lightning:free',

@@ -479,18 +479,6 @@
     "crash_message": "Er is een onverwachte fout opgetreden. Probeer de extensie opnieuw te laden.",
     "reload": "Herladen"
   },
-  "models_panel": {
-    "title": "Mijn modellen",
-    "description": "Haal catalogi op met je API-sleutels en kies modellen voor de chat. Vermelding garandeert geen toegang of gratis gebruik. Keuzes worden in deze browser opgeslagen.",
-    "loading": "Modellen ophalen…",
-    "search": "Modellen of aanbieders zoeken",
-    "refreshed": "Laatst vernieuwd: {{date}}",
-    "refresh_error": "Sommige catalogi konden niet worden vernieuwd: {{providers}}. Eerdere vermeldingen zijn bewaard.",
-    "save_error": "Modelinstellingen konden niet worden geladen of opgeslagen.",
-    "keep_one": "Houd minstens één model geselecteerd.",
-    "paid": "Betaald",
-    "image": "Afbeeldingen"
-  },
   "cloud_quota": {
     "owner": "Accounteigenaar: vrijgesteld van gebruikersquota.",
     "usage": "Cloudsynchronisaties vandaag: {{used}} / {{limit}}",
