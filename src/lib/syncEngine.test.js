@@ -111,6 +111,39 @@ describe('kuyruk birleştirme', () => {
     expect(transport.pullEntities).toHaveBeenCalledWith(expect.objectContaining({ cursor }))
   })
 
+  it('keeps pull progress separate after an account switch', async () => {
+    const engine = motorKur()
+    const cursor = { serverUpdatedAt: 5000, opaqueEntityId: 'a' }
+    await engine.writeCursor(cursor)
+    uid = 'another-account'
+    await engine.runOnce()
+    expect(transport.pullEntities).toHaveBeenLastCalledWith(expect.objectContaining({ uid, cursor: null }))
+    uid = UID
+    expect(await engine.readCursor()).toEqual(cursor)
+  })
+
+  it('prevents independent contexts on the same device from running together', async () => {
+    const first = motorKur()
+    const second = motorKur()
+    let releasePull
+    const pendingPull = new Promise(resolve => { releasePull = resolve })
+    let enteredPull
+    const pulling = new Promise(resolve => { enteredPull = resolve })
+    transport.pullEntities.mockImplementationOnce(async () => {
+      enteredPull()
+      await pendingPull
+      return { documents: [] }
+    })
+    const run = first.runOnce()
+    await pulling
+    try {
+      await expect(second.runOnce()).resolves.toEqual({ skipped: SYNC_SKIP.LEASE_HELD })
+    } finally {
+      releasePull()
+      await run
+    }
+  })
+
   it('gönderim sırasında eklenen yeni değişikliği kuyruktan silmez', async () => {
     const engine = motorKur()
     yukKoy('sessions', 'race', { id: 'race', title: 'first' })
@@ -404,6 +437,21 @@ describe('gönderim', () => {
     expect(manifest).not.toHaveProperty('nonce')
   })
 
+  it('uses fresh chunk paths when the manifest may already have been committed', async () => {
+    transport.setEntityChunks = vi.fn(async () => undefined)
+    transport.pushEntities.mockRejectedValueOnce(new Error('Connection lost after commit'))
+      .mockResolvedValueOnce({ applied: [] })
+    const engine = motorKur()
+    yukKoy('sessions', 'retry-large', { id: 'retry-large', content: 'x'.repeat(800000) })
+    await engine.enqueue({ storageKey: 'sessions', logicalId: 'retry-large', entityVersion: await surum(1000) })
+
+    await expect(engine.runOnce()).rejects.toThrow('Connection lost after commit')
+    await engine.runOnce()
+    const [previous, retry] = transport.setEntityChunks.mock.calls.map(([, , revision]) => revision)
+    expect(previous).not.toBe(retry)
+    expect(await engine.pendingCount()).toBe(0)
+  })
+
   it('parcali sohbeti eksiksiz yeniden birlestirip uygular', async () => {
     let manifest
     let chunks
@@ -657,6 +705,29 @@ describe('çekim ve uygulama', () => {
     await expect(motor.runOnce()).rejects.toThrow('sync_chunk_incomplete')
     expect(uygulananlar).toHaveLength(0)
     expect(await motor.readCursor()).toBeNull()
+  })
+
+  it('resumes from the last completed page after a later request fails', async () => {
+    const engine = motorKur({ pullLimit: 1 })
+    const opaqueEntityId = 'first'
+    const aad = buildAad({ ownerUid: UID, opaqueEntityId, entityType: 'session' })
+    const encrypted = await encryptJson(subkeys.dataEncryptionKey, { id: 'first' }, aad)
+    const cursor = { opaqueEntityId, serverUpdatedAt: 6000 }
+    transport.pullEntities.mockResolvedValueOnce({
+      documents: [{
+        ...cursor,
+        ...encrypted,
+        schemaVersion: 1,
+        entityType: 'session',
+        entityVersion: await surum(1),
+      }],
+    }).mockRejectedValueOnce(new Error('daily_quota_exceeded'))
+
+    await expect(engine.runOnce()).rejects.toThrow('daily_quota_exceeded')
+    expect(uygulananlar).toHaveLength(1)
+    expect(await engine.readCursor()).toEqual(cursor)
+    await engine.runOnce()
+    expect(transport.pullEntities).toHaveBeenLastCalledWith(expect.objectContaining({ cursor }))
   })
 
   it('bilinmeyen sema surumunde yazma ve imlec ilerlemesi yapmaz', async () => {

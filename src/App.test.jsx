@@ -3,6 +3,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import toast from 'react-hot-toast';
 
 import App from './App';
+import { getAttachment, putAttachment } from './lib/attachmentStore';
 import * as api from './lib/api';
 import {
   addKey as vaultAddKey,
@@ -457,6 +458,10 @@ describe('HeraAi App', () => {
 
   beforeEach(async () => {
     vi.clearAllMocks();
+    // A cancelled test request may leave its one-shot stream unused.
+    api.streamChat.mockReset();
+    api.streamResearch.mockReset();
+    api.streamVision.mockReset();
     resetDefaultVault();
     await kasaTemizle();
     tohumlananlar.clear();
@@ -712,6 +717,107 @@ describe('HeraAi App', () => {
 
     await waitFor(() => expect(api.streamChat).toHaveBeenCalled());
     expect(api.streamChat.mock.calls[0][0].at(-1).content).toBe('Button click question');
+  });
+
+  it('lets the input method commit text before Enter can send a message', async () => {
+    render(<App />);
+    const input = await screen.findByRole('textbox');
+    fireEvent.change(input, { target: { value: 'こんにちは' } });
+
+    expect(fireEvent.keyDown(input, { key: 'Enter', isComposing: true })).toBe(true);
+    expect(fireEvent.keyDown(input, { key: 'Enter', keyCode: 229 })).toBe(true);
+    expect(api.streamChat).not.toHaveBeenCalled();
+    expect(input).toHaveValue('こんにちは');
+
+    fireEvent.keyDown(input, { key: 'Enter' });
+    await waitFor(() => expect(api.streamChat).toHaveBeenCalledTimes(1));
+  });
+
+  it('previews a browser selection without dispatching and keeps the existing draft for a page command', async () => {
+    await i18n.changeLanguage('en');
+    const runtime = chrome.runtime.sendMessage.getMockImplementation();
+    const capture = {
+      id: 'browser-selection', kind: 'selection', title: 'Selected article',
+      url: 'https://example.com/article', text: 'The selected browser text',
+    };
+    chrome.storage.session = {};
+    let pendingCapture = capture;
+    chrome.runtime.sendMessage.mockImplementation(async message => {
+      if (message.type !== 'TAKE_PAGE_CAPTURE') return runtime(message);
+      const response = { ok: true, capture: pendingCapture };
+      pendingCapture = null;
+      return response;
+    });
+    try {
+      render(<App />);
+      const input = await screen.findByRole('textbox');
+      fireEvent.change(input, { target: { value: 'Keep my existing note' } });
+      expect(await screen.findByText('The selected browser text')).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: 'Explain', exact: true }));
+      expect(api.streamChat).not.toHaveBeenCalled();
+      expect(input).toHaveValue('Keep my existing note');
+      fireEvent.click(getSendButton());
+      await waitFor(() => expect(api.streamChat).toHaveBeenCalledTimes(1));
+      const sent = api.streamChat.mock.calls[0][0].at(-1);
+      expect(sent.content).toContain('Explain the selected content.');
+      expect(sent.content).toContain('Keep my existing note');
+      expect(sent.content).toContain('The selected browser text');
+      expect(sent.content).not.toContain('https://example.com/article');
+    } finally {
+      delete chrome.storage.session;
+    }
+  });
+
+  it('runs a compatible custom command with the existing draft and retains conversation when omitting history', async () => {
+    await i18n.changeLanguage('en');
+    currentStorage = {
+      theme: 'light', startupBehavior: 'resume', activeSessionId: 'command-session',
+      quickCommands: [{ id: 'polish', title: 'Polish prose', prompt: 'Use concise language.', inputTypes: ['text'] }],
+      sessions: [{
+        id: 'command-session', title: 'Command session',
+        messages: [{ id: 'earlier', role: 'user', content: 'Earlier unrelated question' }],
+      }],
+    };
+    render(<App />);
+    const input = await screen.findByRole('textbox');
+    fireEvent.change(input, { target: { value: 'Please edit this note' } });
+    const command = await screen.findByText('Polish prose');
+    command.closest('details').open = true;
+    fireEvent.click(command);
+    const history = screen.getByRole('checkbox', { name: /Include chat history/ });
+    fireEvent.click(history);
+    expect(input).toHaveValue('Please edit this note');
+    fireEvent.click(getSendButton());
+    await waitFor(() => expect(chrome.runtime.sendMessage).toHaveBeenCalledWith(expect.objectContaining({
+      type: 'HERA_GENERATION_START',
+      includeHistory: false,
+      requestMessages: expect.arrayContaining([
+        expect.objectContaining({ content: 'Earlier unrelated question' }),
+        expect.objectContaining({ content: 'Use concise language.\nPlease edit this note', contextHistoryIncluded: false }),
+      ]),
+    })));
+  });
+
+  it('excludes a link from the preview and the request without rewriting the draft while editing', async () => {
+    await i18n.changeLanguage('en');
+    api.streamResearch.mockImplementationOnce(() => mockStream([{ event: 'chunk', data: { text: 'Done' } }]));
+    render(<App />);
+    const input = await screen.findByRole('textbox');
+    const draft = 'Compare https://example.com/omit with https://example.com/keep';
+    fireEvent.change(input, { target: { value: draft } });
+    const summary = screen.getByText('Request context (2)');
+    const details = summary.closest('details');
+    details.open = true;
+    fireEvent(details, new Event('toggle'));
+    fireEvent.click(await screen.findByRole('button', { name: 'Omit https://example.com/omit from this request' }));
+    expect(input).toHaveValue(draft);
+    expect(screen.getByText('Request context (1)')).toBeInTheDocument();
+    fireEvent.click(getSendButton());
+    await waitFor(() => expect(chrome.runtime.sendMessage).toHaveBeenCalledWith(expect.objectContaining({
+      type: 'HERA_GENERATION_START',
+      webContext: { kind: 'url', urls: ['https://example.com/keep'] },
+      requestMessages: [expect.objectContaining({ content: expect.not.stringContaining('https://example.com/omit') })],
+    })));
   });
 
   it('focuses the chat textarea from composer padding without stealing interactive control focus', async () => {
@@ -1166,8 +1272,16 @@ describe('HeraAi App', () => {
       completedAt: Date.now(),
       updatedAt: Date.now(),
     };
-    currentStorage.activeGeneration = terminalGeneration;
-    emitRuntimeMessage({ type: 'DONE', activeGeneration: terminalGeneration });
+    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout', 'requestAnimationFrame', 'cancelAnimationFrame'] });
+    try {
+      await act(async () => {
+        currentStorage.activeGeneration = terminalGeneration;
+        emitRuntimeMessage({ type: 'DONE', activeGeneration: terminalGeneration });
+        await vi.advanceTimersByTimeAsync(3000);
+      });
+    } finally {
+      vi.useRealTimers();
+    }
 
     const recoveredAnswer = await screen.findByText(
       'Answer persisted into the atomic session.',
@@ -2420,7 +2534,8 @@ describe('HeraAi App', () => {
     const sourceLink = await screen.findByText('Hidden Source');
     expect(sourceLink.closest('a')).toHaveAttribute('href', 'https://example.com/hidden-source');
     expect(currentStorage.showSources).toBe(true);
-    expect(screen.getByText('Answer with citation [1]')).toBeInTheDocument();
+    expect(screen.getByText('Answer with citation')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Source 1|Kaynak 1/ })).toBeInTheDocument();
     expect(api.streamResearch).toHaveBeenCalledTimes(1);
   });
 
@@ -4680,6 +4795,63 @@ describe('HeraAi App', () => {
     expect(screen.queryByText('Saved question')).not.toBeInTheDocument();
   });
 
+  it('persists a private branch, opens its source, and keeps shared attachments when the source is deleted', async () => {
+    await i18n.changeLanguage('en');
+    const parentId = 'branch-parent';
+    const sharedAttachment = await putAttachment({
+      blob: new Blob(['branch notes']), name: 'branch-notes.txt', mimeType: 'text/plain', kind: 'text',
+    });
+    const parentMessages = [
+      { id: 'branch-original-question', role: 'user', content: 'Review the launch notes', attachments: [sharedAttachment] },
+      { id: 'branch-original-answer', role: 'model', content: 'Here is the launch review', status: 'done', userMessageId: 'branch-original-question' },
+      { id: 'branch-later-question', role: 'user', content: 'Continue only in the original chat' },
+    ];
+    currentStorage = {
+      theme: 'light', startupBehavior: 'resume', activeSessionId: parentId,
+      sessions: [{ id: parentId, title: 'Launch review', isTitleCustom: true, syncPolicy: 'local_only', messages: parentMessages }],
+    };
+
+    const view = render(<App />);
+    const answer = await findChatText('Here is the launch review');
+    fireEvent.click(within(answer.closest('[data-testid="assistant-message"]')).getByRole('button', { name: 'Open a new branch' }));
+    await waitFor(() => expect(currentStorage.sessions).toHaveLength(2));
+    const branch = currentStorage.sessions.find(session => session.id !== parentId);
+    expect(currentStorage.activeSessionId).toBe(branch.id);
+    expect(branch).toMatchObject({
+      syncPolicy: 'local_only',
+      branchFrom: { sessionId: parentId, messageId: 'branch-original-answer' },
+    });
+    expect(branch.messages.map(message => message.content)).toEqual(['Review the launch notes', 'Here is the launch review']);
+    expect(branch.messages[0].id).not.toBe(parentMessages[0].id);
+    expect(branch.messages[1].userMessageId).toBe(branch.messages[0].id);
+    expect(currentStorage.sessions.find(session => session.id === parentId).messages).toEqual(parentMessages);
+    expect(api.streamChat).not.toHaveBeenCalled();
+
+    fireEvent.change(document.querySelector('textarea'), { target: { value: 'Write a detail in the branch' } });
+    fireEvent.click(getSendButton());
+    expect(await findChatText('Hello from AI')).toBeInTheDocument();
+    await waitFor(() => expect(currentStorage.sessions.find(session => session.id === branch.id).messages).toEqual(
+      expect.arrayContaining([expect.objectContaining({ content: 'Write a detail in the branch' })]),
+    ));
+    expect(currentStorage.sessions.find(session => session.id === parentId).messages).toEqual(parentMessages);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Open original chat' }));
+    expect(await findChatText('Continue only in the original chat')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'More options' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'History' }));
+    const parentRow = screen.getByText('Launch review', { exact: true, selector: 'span' }).closest('.group');
+    fireEvent.click(within(parentRow).getByRole('button', { name: 'Delete chat' }));
+    await waitFor(() => expect(currentStorage.sessions.map(session => session.id)).toEqual([branch.id]));
+    await waitFor(() => expect(currentStorage.activeSessionId).toBe(branch.id));
+    expect(await getAttachment(sharedAttachment.id)).not.toBeNull();
+
+    view.unmount();
+    render(<App />);
+    expect(await findChatText('Here is the launch review')).toBeInTheDocument();
+    expect(screen.queryByText('Continue only in the original chat')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Open original chat' })).not.toBeInTheDocument();
+  });
+
   it('deletes starred chats only after explicit all-chat confirmation and opens a fresh chat', async () => {
     await i18n.changeLanguage('en');
     currentStorage = { theme: 'light', startupBehavior: 'resume', activeSessionId: 'star', sessions: [{ id: 'star', title: 'Starred to delete', isStarred: true, messages: [{ id: 'u', role: 'user', content: 'Saved question' }] }] };
@@ -5398,7 +5570,7 @@ describe('HeraAi App', () => {
       controlled.push({ event: 'chunk', data: { text: 'Delayed final answer' } });
       controlled.finish();
     });
-    await waitFor(() => expect(releaseMessageRead).toBeTypeOf('function'), { timeout: 3000 });
+    await waitFor(() => expect(releaseMessageRead).toBeTypeOf('function'));
 
     const survivor = currentStorage.sessions.find(session => session.id === 'message-survivor');
     currentStorage.sessions = [survivor];
@@ -5670,6 +5842,39 @@ describe('HeraAi App', () => {
     fireEvent.click(screen.getByRole('menuitem', { name: 'History' }));
     const restoredTargetRow = screen.getByText('Background chat renamed').closest('.group');
     expect(within(restoredTargetRow).getByRole('button', { name: 'Remove star' })).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('cleans up only attachments exclusive to a deleted chat and preserves unsent drafts', async () => {
+    await i18n.changeLanguage('en');
+    const makeAttachment = name => putAttachment({ blob: new Blob(['text']), name, mimeType: 'text/plain', kind: 'text' });
+    const draft = await makeAttachment('other-window-draft.txt');
+    const sharedAttachment = await makeAttachment('shared.txt');
+    const deletedAttachment = await makeAttachment('deleted.txt');
+    currentStorage = {
+      theme: 'light',
+      startupBehavior: 'resume',
+      activeSessionId: 'survivor',
+      sessions: [
+        {
+          id: 'survivor', title: 'Survivor chat', isTitleCustom: true,
+          messages: [{ id: 'survivor-user', role: 'user', content: 'Pinned context', attachments: [sharedAttachment] }],
+        },
+        {
+          id: 'removed', title: 'Removed chat', isTitleCustom: true,
+          messages: [{ id: 'removed-user', role: 'user', content: 'Remove chat', attachments: [sharedAttachment, deletedAttachment] }],
+        },
+      ],
+    };
+
+    render(<App />);
+    fireEvent.click(await screen.findByRole('button', { name: 'More options' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'History' }));
+    const row = screen.getByText('Removed chat').closest('.group');
+    fireEvent.click(within(row).getByRole('button', { name: 'Delete chat' }));
+
+    await waitFor(async () => expect(await getAttachment(deletedAttachment.id)).toBeNull());
+    expect(await getAttachment(sharedAttachment.id)).not.toBeNull();
+    expect(await getAttachment(draft.id)).not.toBeNull();
   });
 
   it('does not let pagehide immediate flush resurrect a session behind delayed structural deletion', async () => {
@@ -6240,6 +6445,19 @@ describe('HeraAi App', () => {
       expect.anything(),
     );
     expect(voiceApi.transcribeAudio).not.toHaveBeenCalled();
+    resetLiveHarness();
+  });
+
+  it('stops the microphone and keeps partial dictation when the connection closes', async () => {
+    const { textarea, releaseFinish, tracks } = await startLiveDictationFlow();
+    await act(async () => { liveHarness.callbacks.onInterim('partial transcript'); });
+    await act(async () => { liveHarness.callbacks.onClose(); });
+    expect(tracks[0].stop).toHaveBeenCalledTimes(1);
+    expect(liveHarness.finishCalls).toBe(1);
+
+    releaseFinish();
+    await waitFor(() => expect(textarea).toHaveValue('Existing draft\npartial transcript'));
+    expect(await screen.findByRole('button', { name: /Voice Input|Sesli Giriş/i })).toBeEnabled();
     resetLiveHarness();
   });
 

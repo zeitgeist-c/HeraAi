@@ -7,6 +7,18 @@
       "sync": "Cloud"
     },
     "sync": {
+      "backup_prepared": "Backup crittografato pronto.",
+      "last_backup_prepared": "Ultimo backup preparato",
+      "pending_device": "Operazioni in sospeso su questo dispositivo",
+      "status_offline": "Non in linea",
+      "backup_scope": "I backup crittografati contengono chat, impostazioni, statistiche e chiavi API. Sono inclusi i metadati degli allegati. Il contenuto dei file resta su questo dispositivo.",
+      "backup_preview": "Anteprima del backup",
+      "backup_counts": "Chat: {{sessions}} · Gruppi di chiavi: {{apiKeyPools}} · Impostazioni: {{settings}}",
+      "backup_replace_notice": "Il ripristino sostituisce le chat di questo dispositivo con quelle del backup.",
+      "confirm_restore": "Ripristina questo backup",
+      "restore_local_complete": "Il backup è stato ripristinato su questo dispositivo.",
+      "restore_cloud_complete": "Sincronizzazione con il cloud completata.",
+      "restore_cloud_pending": "La sincronizzazione con il cloud è in sospeso. Puoi riprovare a sincronizzare senza ripristinare di nuovo il backup.",
       "title": "Condividi tramite il tuo account Google",
       "description": "Sincronizza impostazioni, chat, statistiche e chiavi API crittografate tra i browser dello stesso account Google. Gli allegati restano sul dispositivo.",
       "sign_in": "Accedi con Google",
@@ -136,6 +148,8 @@
       "save_failed": "Impossibile salvare le impostazioni: lo spazio di archiviazione del browser potrebbe essere pieno."
     },
     "keys": {
+      "cooldown_remaining": "Attesa: {{seconds}} s",
+      "cooldown_remaining_min": "Attesa: {{minutes}} min",
       "title": "Chiavi API",
       "gemini_section": "Chiavi API Gemini",
       "openrouter_section": "Chiavi API OpenRouter",
@@ -209,6 +223,53 @@
     }
   },
   "chat": {
+    "composer_context": {
+      "page": "Chiedi informazioni su questa pagina",
+      "remove_page": "Rimuovi il contesto della pagina",
+      "selection_truncated": "Verrà inviata solo la parte iniziale della selezione.",
+      "explain": "Spiega",
+      "summarize": "Riassumi",
+      "translate": "Traduci",
+      "question": "Fai una domanda",
+      "context": "Contesto della richiesta",
+      "omit": "Escludi {{item}} da questa richiesta",
+      "history": "Includi la cronologia della chat",
+      "clear_command": "Rimuovi il comando preparato",
+      "restore_omitted": "Includi di nuovo gli elementi esclusi",
+      "default_prompt": "Aiutami a capire il testo selezionato.",
+      "explain_prompt": "Spiega il contenuto selezionato.",
+      "summarize_prompt": "Riassumi il contenuto selezionato.",
+      "translate_prompt": "Traduci il contenuto selezionato nella lingua attuale dell’interfaccia.",
+      "selection_label": "Testo selezionato",
+      "reference_instruction": "Usa le selezioni qui sotto come citazioni di riferimento."
+    },
+    "quick_commands": {
+      "title": "Comandi rapidi",
+      "incompatible": "Aggiungi prima un input compatibile.",
+      "edit": "Modifica",
+      "up": "Sposta in alto",
+      "down": "Sposta in basso",
+      "delete": "Elimina",
+      "name": "Nome del comando",
+      "prompt": "Istruzione del comando",
+      "inputs": "Input compatibili",
+      "text": "Testo",
+      "image": "Immagine",
+      "file": "File",
+      "save_changes": "Salva le modifiche",
+      "add": "Aggiungi comando",
+      "write_error": "Impossibile salvare il comando.",
+      "quick_command_invalid": "Inserisci un nome, un’istruzione e almeno un tipo di input.",
+      "quick_command_missing": "Questo comando non esiste più.",
+      "quick_command_limit": "L’elenco dei comandi è pieno."
+    },
+    "branch": {
+      "open": "Apri una nuova diramazione",
+      "source": "Apri la chat originale",
+      "title": "{{title}} — diramazione",
+      "error": "Impossibile creare la diramazione della chat."
+    },
+    "voice_live": "IN DIRETTA",
     "placeholder": "Chiedi qualsiasi cosa a HeraAi...",
     "ai_disclaimer": "L'IA può commettere errori.\nControlla le informazioni importanti.",
     "attachment": "Allegato",
@@ -363,6 +424,8 @@
       "nemotron_3_super": "Nemotron 3 Super"
     },
     "sources_label": "Fonti",
+    "source_reference": "Fonte {{number}}",
+    "source_excerpt": "Estratto del testo recuperato",
     "status": {
       "thinking": "Elaborazione...",
       "selecting_model": "Elaborazione... Selezione del modello",

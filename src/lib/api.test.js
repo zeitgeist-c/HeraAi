@@ -18,7 +18,7 @@ vi.mock('@google/genai', () => ({
   }),
 }))
 
-const { streamResearch, streamVision, streamChat, testKey, MODELS, DEFAULT_MODEL } = await import('./api')
+const { prepareSharedResearch, streamResearch, streamVision, streamChat, testKey, MODELS, DEFAULT_MODEL } = await import('./api')
 
 function geminiStream(text) {
   return (async function* stream() {
@@ -102,6 +102,55 @@ describe('streamResearch', () => {
     expect(finalPrompt).toContain('Web arama sorgusu: dunya suan gunesin neresinde hangi tarihten bahsediyorsun')
     expect(finalPrompt).toContain('Kullanici: dunya suan gunesin neresinde')
     expect(finalPrompt).toContain('Dunya Gunes yorungesi')
+  })
+
+  it('keeps an attachment-only question without searching for an earlier prompt', async () => {
+    await collectEvents(streamResearch([
+      { role: 'user', content: 'An earlier query' },
+      { role: 'user', content: '', attachments: [{ name: 'notes.txt', modelText: 'Attached notes' }] },
+      { role: 'model', content: 'Earlier answer' },
+    ], [{ id: 'g1', key: 'gemini-key' }], [{ id: 't1', key: 'tavily-key' }]))
+
+    const messages = mocks.generateContentStreamMock.mock.calls[0][0].contents
+    expect(global.fetch).not.toHaveBeenCalled()
+    expect(messages[1]).toMatchObject({
+      role: 'user',
+      parts: [{ text: expect.stringContaining('Attached notes') }],
+    })
+    expect(messages[2]).toEqual({ role: 'model', parts: [{ text: 'Earlier answer' }] })
+  })
+
+  it('adds search results to the user question and leaves trailing assistant text intact', async () => {
+    await collectEvents(streamResearch([
+      { role: 'user', content: 'Search question', attachments: [{ name: 'notes.txt', modelText: 'Attached notes' }] },
+      { role: 'model', content: 'Earlier answer' },
+    ], [{ id: 'g1', key: 'gemini-key' }], [{ id: 't1', key: 'tavily-key' }]))
+
+    const messages = mocks.generateContentStreamMock.mock.calls[0][0].contents
+    expect(messages).toHaveLength(2)
+    expect(messages[0]).toMatchObject({
+      role: 'user',
+      parts: expect.arrayContaining([
+        { text: expect.stringContaining('Attached notes') },
+        { text: expect.stringContaining('Dunya Gunes yorungesi') },
+      ]),
+    })
+    expect(messages[1]).toEqual({ role: 'model', parts: [{ text: 'Earlier answer' }] })
+  })
+
+  it('reports every Tavily key tried when preparing a shared search', async () => {
+    global.fetch.mockResolvedValueOnce({ ok: false, status: 429 })
+    const prepared = await prepareSharedResearch('Search question', [
+      { id: 't1', key: 'first-key' },
+      { id: 't2', key: 'second-key' },
+    ])
+
+    expect(prepared.keyStatuses).toEqual([
+      { provider: 'tavily', keyId: 't1', status: 'cooldown' },
+      { provider: 'tavily', keyId: 't2', status: 'success' },
+    ])
+    expect(prepared.sources).toHaveLength(1)
+    expect(prepared.sources[0].excerpt).toBe('Dunya Gunes etrafinda eliptik yorungede hareket eder.')
   })
 
   it('stamps the research prompt with the local calendar day, not the UTC day', async () => {
@@ -312,6 +361,28 @@ describe('streamResearch', () => {
     expect(finalPrompt).toContain('Reliable content')
     expect(finalPrompt).not.toContain('Unverified answer')
     expect(events.find(event => event.event === 'error')).toBeUndefined()
+    expect(events.find(event => event.event === 'sources').data.sources).toEqual([
+      expect.objectContaining({ index: 1, url: 'https://example.com/article', excerpt: '# Article\nReliable content' }),
+    ])
+  })
+
+  it('maps reordered URL metadata by URL and leaves an ambiguous redirect unnumbered', async () => {
+    const urls = ['https://example.com/first', 'https://example.com/second', 'https://example.com/third']
+    mocks.generateContentMock.mockResolvedValueOnce({
+      text: 'Next [2]. First [1].',
+      candidates: [{ urlContextMetadata: { urlMetadata: [urls[1], 'https://redirect.example.org/', urls[0]].map(retrievedUrl => ({
+        retrievedUrl, urlRetrievalStatus: 'URL_RETRIEVAL_STATUS_SUCCESS',
+      })) } }],
+    })
+    const events = await collectEvents(streamResearch(
+      'Summarize these pages', [{ id: 'g1', key: 'gemini-key' }], [], undefined, DEFAULT_MODEL,
+      { language: 'en', webContext: { kind: 'url', urls } },
+    ))
+    const sources = events.find(event => event.event === 'sources').data.sources
+    expect(sources.map(source => [source.index, source.url])).toEqual([
+      [2, urls[1]], [undefined, 'https://redirect.example.org/'], [1, urls[0]],
+    ])
+    expect(sources.every(source => !source.excerpt)).toBe(true)
   })
 
   it('does not return an unverified answer when both URL providers fail', async () => {

@@ -6,6 +6,7 @@ import { normalizeSessionAttachmentMetadata } from './attachmentSyncPolicy'
 import { buildBackupPayload, decryptBackup, encryptBackup } from './backupRestore'
 import {
   VAULT_STORES,
+  idbDelete,
   idbGet,
   idbPut,
 } from './idb'
@@ -21,6 +22,7 @@ import { createSyncEngine, QUEUE_OP } from './syncEngine'
 import {
   buildAccountRootDocument,
   buildDeviceDocument,
+  CLOUD_SCHEMA_VERSION,
   createEntityVersion,
   MAX_DEVICE_LABEL_LENGTH,
 } from './syncModel'
@@ -55,6 +57,7 @@ const LAST_ERROR_KEY = 'syncLastError'
 const LAST_ERROR_DETAIL_KEY = 'syncLastErrorDetail'
 const BLOCKED_UNTIL_KEY = 'syncBlockedUntil'
 const LEGACY_CLEANUP_KEY = 'legacyCloudCleanupCompletedAt'
+const LAST_BACKUP_PREPARED_KEY = 'lastEncryptedBackupPreparedAt'
 const ATTACHMENT_POLICY_MIGRATION_KEY = 'attachmentCloudPolicyV2MigratedAt'
 const KEY_CHANGE_MARKER = 'syncVaultUpdatedAt'
 const KEY_TOMBSTONES = 'syncKeyTombstones'
@@ -69,6 +72,7 @@ let cachedSubkeys = null
 let listenerInstalled = false
 /** A single sync run at a time (in-memory lock). */
 let activeRun = null
+let activeRunUid = null
 let pendingStorageChanges = Promise.resolve()
 let lastVersionTime = 0
 let versionCounter = 0
@@ -114,6 +118,21 @@ function storageRemove(keys) {
       reject(error)
     }
   })
+}
+
+function accountStorageKey(uid, key) {
+  return `syncAccount:${uid}:${key}`
+}
+
+async function getAccountStatus(uid, keys) {
+  if (!uid) return {}
+  const stored = await storageGet(keys.map(key => accountStorageKey(uid, key)))
+  return Object.fromEntries(keys.map(key => [key, stored[accountStorageKey(uid, key)]]))
+}
+
+function setAccountStatus(uid, changes) {
+  if (!uid) return Promise.resolve()
+  return storageSet(Object.fromEntries(Object.entries(changes).map(([key, value]) => [accountStorageKey(uid, key), value])))
 }
 
 function randomId() {
@@ -372,9 +391,10 @@ async function createRuntime() {
     db,
     deviceId,
     getUid: () => getCurrentAuthUser()?.uid || null,
-    getSubkeys: async () => {
-      if (!cachedSubkeys) throw new Error('sync_device_not_linked')
-      return cachedSubkeys
+    getSubkeys: async uid => {
+      const subkeys = getCachedSubkeys(uid)
+      if (!subkeys) throw new Error('sync_device_not_linked')
+      return subkeys
     },
     readPayload,
     applyRemote,
@@ -421,8 +441,15 @@ async function getRuntime() {
   return runtimePromise
 }
 
-async function cacheMasterSecret(masterBytes) {
-  cachedSubkeys = await deriveSubkeys(await importMasterSecret(masterBytes))
+function getCachedSubkeys(uid) {
+  return cachedSubkeys?.uid === uid ? cachedSubkeys.keys : null
+}
+
+async function cacheMasterSecret(uid, masterBytes) {
+  const keys = await deriveSubkeys(await importMasterSecret(masterBytes))
+  if (getCurrentAuthUser()?.uid !== uid) throw new Error('sync_signed_out')
+  cachedSubkeys = { uid, keys }
+  return keys
 }
 
 /**
@@ -436,14 +463,15 @@ async function loadLinkedDeviceState(runtime, user) {
   const revoked = Boolean(device?.revokedAt)
   const disabled = Boolean(device?.disabledAt)
   const usable = hasEnvelope && !revoked && !disabled
-  if (usable && !cachedSubkeys) {
+  let subkeys = usable ? getCachedSubkeys(user.uid) : null
+  if (usable && !subkeys) {
     const masterBytes = await unwrapMasterSecretFromDevice(
       runtime.deviceKey,
       device.deviceMasterKeyEnvelope,
     )
-    await cacheMasterSecret(masterBytes)
+    subkeys = await cacheMasterSecret(user.uid, masterBytes)
   }
-  return { linked: usable, hasEnvelope, revoked, disabled }
+  return { linked: usable, hasEnvelope, revoked, disabled, subkeys, lastSyncedAt: Number(device?.lastSyncedAt) || null }
 }
 
 function newVersion(deviceId) {
@@ -540,11 +568,11 @@ export async function initializeCloudSync() {
     wrapMasterSecretForDevice(runtime.deviceKey, masterBytes),
   ])
   const now = Date.now()
-  await runtime.transport.setAccountRoot(user.uid, buildAccountRootDocument({
+  const account = buildAccountRootDocument({
     createdAt: now,
     recoveryEnvelope,
-  }))
-  await runtime.transport.setDevice(user.uid, runtime.deviceId, buildDeviceDocument({
+  })
+  const device = buildDeviceDocument({
     deviceId: runtime.deviceId,
     label: deviceLabel(),
     platform: globalThis.navigator?.platform || null,
@@ -552,11 +580,14 @@ export async function initializeCloudSync() {
     createdAt: now,
     lastSeenAt: now,
     deviceMasterKeyEnvelope: deviceEnvelope,
-  }))
-  await cacheMasterSecret(masterBytes)
+  })
+  await runtime.transport.createAccountWithDevice(user.uid, account, device)
+  await cacheMasterSecret(user.uid, masterBytes)
   await storageSet({ [SYNC_ENABLED_KEY]: true, [SYNC_PAUSED_KEY]: false })
   await enqueueSnapshot(runtime)
-  await runCloudSync()
+  // Setup has succeeded and the recovery code must reach the user even if
+  // the first sync fails. Sync already persists its own error and queue.
+  await runCloudSync().catch(() => undefined)
   return { recoveryCode }
 }
 
@@ -580,7 +611,7 @@ export async function linkCloudSyncDevice(recoveryCode) {
     lastSeenAt: now,
     deviceMasterKeyEnvelope: deviceEnvelope,
   }))
-  await cacheMasterSecret(masterBytes)
+  await cacheMasterSecret(user.uid, masterBytes)
   await storageSet({ [SYNC_ENABLED_KEY]: true, [SYNC_PAUSED_KEY]: false })
   // Chats created on this device before linking are carried into the account;
   // otherwise
@@ -612,10 +643,11 @@ export async function regenerateCloudRecoveryCode() {
   const recoveryCode = generateRecoveryCode()
   const recoveryEnvelope = await sealMasterSecretForRecovery(masterBytes, recoveryCode)
   await runtime.transport.setAccountRoot(user.uid, {
+    schemaVersion: account.schemaVersion,
     recoveryEnvelope,
     keyRotationIndex: (Number(account.keyRotationIndex) || 0) + 1,
   })
-  await cacheMasterSecret(masterBytes)
+  await cacheMasterSecret(user.uid, masterBytes)
   return { recoveryCode }
 }
 
@@ -624,62 +656,73 @@ export async function getCloudSyncStatus() {
   const stored = await storageGet([
     SYNC_ENABLED_KEY,
     SYNC_PAUSED_KEY,
+    DEVICE_ID_KEY,
+  ])
+  if (!user || getCurrentAuthUser()?.uid !== user.uid) return { signedIn: false, ...stored, state: 'signed_out' }
+  const accountStatus = await getAccountStatus(user.uid, [
     LAST_SYNC_KEY,
     LAST_ERROR_KEY,
     LAST_ERROR_DETAIL_KEY,
     BLOCKED_UNTIL_KEY,
     LEGACY_CLEANUP_KEY,
-    DEVICE_ID_KEY,
+    LAST_BACKUP_PREPARED_KEY,
   ])
-  if (!user) return { signedIn: false, ...stored, state: 'signed_out' }
   const runtime = await getRuntime()
   const localStatus = {
     signedIn: true,
     user,
     enabled: stored[SYNC_ENABLED_KEY] === true,
     paused: stored[SYNC_PAUSED_KEY] === true,
-    lastSyncAt: stored[LAST_SYNC_KEY] || null,
-    lastError: stored[LAST_ERROR_KEY] || null,
-    lastErrorCode: stored[LAST_ERROR_KEY] || null,
-    lastErrorDetail: stored[LAST_ERROR_DETAIL_KEY] || null,
-    blockedUntil: stored[BLOCKED_UNTIL_KEY] || null,
-    legacyCleanupCompletedAt: stored[LEGACY_CLEANUP_KEY] || null,
+    lastSyncAt: accountStatus[LAST_SYNC_KEY] || null,
+    lastError: accountStatus[LAST_ERROR_KEY] || null,
+    lastErrorCode: accountStatus[LAST_ERROR_KEY] || null,
+    lastErrorDetail: accountStatus[LAST_ERROR_DETAIL_KEY] || null,
+    blockedUntil: accountStatus[BLOCKED_UNTIL_KEY] || null,
+    legacyCleanupCompletedAt: accountStatus[LEGACY_CLEANUP_KEY] || null,
+    lastBackupPreparedAt: accountStatus[LAST_BACKUP_PREPARED_KEY] || null,
     deviceId: runtime.deviceId,
     pending: await runtime.engine.pendingCount(),
+    pendingScope: 'device',
+    online: globalThis.navigator?.onLine !== false,
   }
-  if (Number(stored[BLOCKED_UNTIL_KEY]) > Date.now()) {
+  if (getCurrentAuthUser()?.uid !== user.uid) return { signedIn: false, state: 'signed_out' }
+  if (Number(localStatus.blockedUntil) > Date.now()) {
+    const errorCode = localStatus.lastErrorCode || 'quota_exceeded'
     return {
       ...localStatus,
       accountExists: null,
-      linked: Boolean(cachedSubkeys),
+      linked: Boolean(getCachedSubkeys(user.uid)),
       cloudUnavailable: true,
-      lastError: 'quota_exceeded',
-      lastErrorCode: 'quota_exceeded',
+      lastError: errorCode,
+      lastErrorCode: errorCode,
       state: 'quota_blocked',
     }
   }
   try {
     const account = await runtime.transport.getAccountRoot(user.uid)
     const deviceState = account ? await loadLinkedDeviceState(runtime, user) : null
+    if (getCurrentAuthUser()?.uid !== user.uid) return { signedIn: false, state: 'signed_out' }
     const linked = Boolean(deviceState?.hasEnvelope && !deviceState.revoked)
     return {
       ...localStatus,
+      lastSyncAt: Math.max(localStatus.lastSyncAt || 0, deviceState?.lastSyncedAt || 0) || null,
       accountExists: Boolean(account),
       linked,
       deviceDisabled: Boolean(deviceState?.disabled),
       cloudUnavailable: false,
       state: deviceState?.linked
-        ? runtime.engine.getStatus().state
+        ? activeRunUid === user.uid ? 'syncing' : localStatus.lastErrorCode ? 'error' : 'idle'
         : deviceState?.disabled
           ? 'device_disabled'
           : account ? 'recovery_required' : 'setup_required',
     }
   } catch (error) {
+    if (getCurrentAuthUser()?.uid !== user.uid) return { signedIn: false, state: 'signed_out' }
     const errorCode = mapCloudSyncError(error)
     const blockedUntil = errorCode === 'quota_exceeded'
       ? nextPacificQuotaReset()
       : localStatus.blockedUntil
-    await storageSet({
+    await setAccountStatus(user.uid, {
       [LAST_ERROR_KEY]: errorCode,
       [LAST_ERROR_DETAIL_KEY]: {
         code: errorCode,
@@ -692,7 +735,7 @@ export async function getCloudSyncStatus() {
     return {
       ...localStatus,
       accountExists: null,
-      linked: Boolean(cachedSubkeys),
+      linked: Boolean(getCachedSubkeys(user.uid)),
       cloudUnavailable: true,
       lastError: errorCode,
       lastErrorCode: errorCode,
@@ -703,15 +746,21 @@ export async function getCloudSyncStatus() {
 }
 
 async function performCloudSyncRun() {
+  let uid = null
+  let previousBlock = null
   try {
     const user = await waitForCurrentAuthUser()
     if (!user) throw new Error('sync_signed_out')
+    uid = user.uid
+    activeRunUid = uid
     const runtime = await getRuntime()
-    const stored = await storageGet([SYNC_ENABLED_KEY, SYNC_PAUSED_KEY, BLOCKED_UNTIL_KEY])
+    const stored = await storageGet([SYNC_ENABLED_KEY, SYNC_PAUSED_KEY])
     if (stored[SYNC_ENABLED_KEY] !== true) throw new Error('sync_not_enabled')
     if (stored[SYNC_PAUSED_KEY] === true) return { skipped: 'paused' }
-    if (Number(stored[BLOCKED_UNTIL_KEY]) > Date.now()) throw new Error('quota_exceeded')
-    if (runtime.transport.beginSync) await runtime.transport.beginSync()
+    const accountStatus = await getAccountStatus(uid, [BLOCKED_UNTIL_KEY, LAST_ERROR_KEY])
+    previousBlock = accountStatus[BLOCKED_UNTIL_KEY]
+    if (Number(previousBlock) > Date.now()) throw new Error(accountStatus[LAST_ERROR_KEY] || 'quota_exceeded')
+    if (runtime.transport.beginSync) await runtime.transport.beginSync(user.uid)
     const deviceState = await loadLinkedDeviceState(runtime, user)
     if (deviceState.disabled) return { skipped: 'device_disabled' }
     if (!deviceState.linked) throw new Error('sync_recovery_required')
@@ -726,7 +775,7 @@ async function performCloudSyncRun() {
       lastSeenAt: now,
       lastSyncedAt: now,
     })
-    await storageSet({ [LAST_SYNC_KEY]: now, [LAST_ERROR_KEY]: null, [BLOCKED_UNTIL_KEY]: null, [LAST_ERROR_DETAIL_KEY]: null })
+    await setAccountStatus(uid, { [LAST_SYNC_KEY]: now, [LAST_ERROR_KEY]: null, [BLOCKED_UNTIL_KEY]: null, [LAST_ERROR_DETAIL_KEY]: null })
     await storageSet({ [KEY_TOMBSTONES]: {} })
     if (!CLOUD_GATEWAY_URL) await recordSyncUsage(result)
     return result
@@ -743,10 +792,10 @@ async function performCloudSyncRun() {
         at: Date.now(),
       },
     }
-    if (errorCode === 'quota_exceeded') update[BLOCKED_UNTIL_KEY] = nextPacificQuotaReset()
+    if (errorCode === 'quota_exceeded' && !(Number(previousBlock) > Date.now())) update[BLOCKED_UNTIL_KEY] = nextPacificQuotaReset()
     if (['daily_quota_exceeded', 'public_quota_exceeded'].includes(errorCode) && error.resetsAt) update[BLOCKED_UNTIL_KEY] = error.resetsAt
     console.error('Cloud sync failed:', errorCode, error)
-    await storageSet(update)
+    await setAccountStatus(uid, update)
     throw new Error(errorCode)
   }
 }
@@ -769,6 +818,7 @@ export function runCloudSync() {
       try {
         await storageSet({ [SYNC_LEASE_KEY]: 0 })
       } finally {
+        activeRunUid = null
         activeRun = null
       }
     }
@@ -851,7 +901,7 @@ export async function cleanLegacyCloudData() {
   try {
     const counts = await runtime.transport.cleanLegacyCloudData(user.uid)
     const completedAt = Date.now()
-    await storageSet({ [LEGACY_CLEANUP_KEY]: completedAt })
+    await setAccountStatus(user.uid, { [LEGACY_CLEANUP_KEY]: completedAt })
     return { counts, completedAt }
   } catch (error) {
     throw new Error(mapCloudSyncError(error))
@@ -871,9 +921,11 @@ export async function exportEncryptedBackup() {
   for (const provider of PROVIDERS) {
     apiKeys[provider] = []
     for (const metadata of await runtime.vault.listKeys(provider)) {
+      const key = await runtime.vault.getRawKey(provider, metadata.id)
+      if (!key) continue
       apiKeys[provider].push({
         ...metadata,
-        key: await runtime.vault.getRawKey(provider, metadata.id),
+        key,
       })
     }
   }
@@ -887,47 +939,125 @@ export async function exportEncryptedBackup() {
     stats: stored.stats || null,
     sourceDeviceId: runtime.deviceId,
   })
-  return encryptBackup({ backupKey: cachedSubkeys.backupKey, payload })
+  const backup = await encryptBackup({ backupKey: deviceState.subkeys.backupKey, payload })
+  if (getCurrentAuthUser()?.uid !== user.uid) throw new Error('sync_signed_out')
+  await setAccountStatus(user.uid, { [LAST_BACKUP_PREPARED_KEY]: Date.now() })
+  return backup
 }
 
-export async function importEncryptedBackup(envelope) {
+function isRecord(value) {
+  return Boolean(value && typeof value === 'object' && !Array.isArray(value))
+}
+
+async function readBackupForRestore(envelope, expectedUid) {
   const user = await waitForCurrentAuthUser()
-  if (!user) throw new Error('sync_signed_out')
+  if (!user || (expectedUid && expectedUid !== user.uid)) throw new Error('sync_signed_out')
   const runtime = await getRuntime()
   const deviceState = await loadLinkedDeviceState(runtime, user)
   if (deviceState.disabled) throw new Error('sync_device_disabled')
   if (!deviceState.linked) throw new Error('sync_recovery_required')
-  const payload = await decryptBackup({ backupKey: cachedSubkeys.backupKey, envelope })
-  const data = payload?.data || {}
-  const changes = { ...(data.settings || {}) }
-  if (Array.isArray(data.sessions)) {
+  let payload
+  try {
+    payload = await decryptBackup({ backupKey: deviceState.subkeys.backupKey, envelope })
+  } catch {
+    throw new Error('backup_invalid')
+  }
+  const data = payload?.data
+  if (!isRecord(data) || Number(payload.schemaVersion) > CLOUD_SCHEMA_VERSION) throw new Error('backup_invalid')
+  if (data.sessions !== undefined && !Array.isArray(data.sessions)) throw new Error('backup_invalid')
+  const sessionIds = new Set()
+  for (const session of data.sessions || []) {
+    const id = session?.id
+    if (!isRecord(session) || (!id && id !== 0) || !['string', 'number'].includes(typeof id) || sessionIds.has(String(id))) {
+      throw new Error('backup_invalid')
+    }
+    if (session.messages != null && (!Array.isArray(session.messages) || session.messages.some(message => !isRecord(message)
+      || (message.attachments != null && !Array.isArray(message.attachments))))) throw new Error('backup_invalid')
+    sessionIds.add(String(id))
+  }
+  if (data.settings != null && !isRecord(data.settings)) throw new Error('backup_invalid')
+  if (data.apiKeys != null && !isRecord(data.apiKeys)) throw new Error('backup_invalid')
+  const apiKeys = Object.fromEntries(PROVIDERS.filter(provider => data.apiKeys?.[provider] != null)
+    .map(provider => [provider, data.apiKeys[provider]]))
+  if (Object.values(apiKeys).some(pool => !Array.isArray(pool) || pool.some(key => !isRecord(key) || typeof key.key !== 'string'
+    || (key.id != null && typeof key.id !== 'string')))) {
+    throw new Error('backup_invalid')
+  }
+  const allowedSettings = new Set(getKeysByClass(SYNC_CLASS.SETTING))
+  const settings = Object.fromEntries(Object.entries(data.settings || {}).filter(([key]) => allowedSettings.has(key)))
+  if (getCurrentAuthUser()?.uid !== user.uid) throw new Error('sync_signed_out')
+  return {
+    runtime,
+    uid: user.uid,
+    data: { ...data, settings, apiKeys },
+    summary: {
+      accountUid: user.uid,
+      createdAt: Number(payload.createdAt) || null,
+      counts: { sessions: data.sessions?.length || 0, apiKeyPools: Object.keys(apiKeys).length, settings: Object.keys(settings).length },
+      replacesSessions: Array.isArray(data.sessions),
+    },
+  }
+}
+
+export async function previewEncryptedBackup(envelope) {
+  const { summary } = await readBackupForRestore(envelope)
+  return summary
+}
+
+export async function importEncryptedBackup(envelope, expectedUid) {
+  const { runtime, uid, data, summary } = await readBackupForRestore(envelope, expectedUid)
+  const changes = { ...data.settings }
+  if (summary.replacesSessions) {
     changes.sessions = await Promise.all(data.sessions.map(runtime.normalizeSessionAttachments))
   }
   if (data.stats) changes.stats = data.stats
-  await storageSet(changes)
-  for (const provider of PROVIDERS) {
-    const existing = new Set((await runtime.vault.listKeys(provider)).map(item => item.id))
-    for (const key of data.apiKeys?.[provider] || []) {
-      if (!key?.key || existing.has(key.id)) continue
-      try {
-        await runtime.vault.addKey(provider, key.key, {
-          id: key.id,
-          label: key.label,
-          isPrimary: key.isPrimary,
-          createdAt: key.createdAt,
-          fingerprint: key.fingerprint,
-          model: key.model,
-        })
-        await runtime.vault.updateKeyMetadata(provider, key.id, key)
-      } catch (error) {
-        if (error?.message !== 'key_duplicate_error') throw error
+  if (getCurrentAuthUser()?.uid !== uid) throw new Error('sync_signed_out')
+  const addedKeys = []
+  try {
+    const keyPools = new Map(await Promise.all(PROVIDERS.map(async provider => [provider, await runtime.vault.listKeys(provider)])))
+    const occupiedIds = new Set([...keyPools.values()].flat().map(key => key.id))
+    for (const provider of PROVIDERS) {
+      const existing = new Set(keyPools.get(provider).map(item => item.id))
+      for (const key of data.apiKeys?.[provider] || []) {
+        if (!key.key.trim() || existing.has(key.id)) continue
+        try {
+          const id = await runtime.vault.addKey(provider, key.key, {
+            id: occupiedIds.has(key.id) ? null : key.id,
+            label: key.label,
+            isPrimary: key.isPrimary,
+            createdAt: key.createdAt,
+            fingerprint: key.fingerprint,
+            model: key.model,
+          })
+          addedKeys.push(id)
+          existing.add(id)
+          occupiedIds.add(id)
+          await runtime.vault.updateKeyMetadata(provider, id, key)
+        } catch (error) {
+          if (error?.message !== 'key_duplicate_error') throw error
+        }
       }
     }
+    if (getCurrentAuthUser()?.uid !== uid) throw new Error('sync_signed_out')
+    await storageSet({ ...changes, [KEY_CHANGE_MARKER]: Date.now() })
+  } catch (error) {
+    await Promise.allSettled(addedKeys.map(id => idbDelete(runtime.db, VAULT_STORES.keys, id)))
+    throw error
   }
-  await storageSet({ [KEY_CHANGE_MARKER]: Date.now() })
-  await enqueueSnapshot(runtime)
-  await runCloudSync()
-  return { counts: payload.counts || null }
+  // The restore is already saved locally. Sync reports its own error and
+  // can retry the queued changes without importing the backup again.
+  let sync
+  try {
+    if (getCurrentAuthUser()?.uid !== uid) throw new Error('sync_signed_out')
+    await enqueueSnapshot(runtime)
+    if (getCurrentAuthUser()?.uid !== uid) throw new Error('sync_signed_out')
+    const result = await runCloudSync()
+    const reason = result?.skipped || ((await runtime.engine.pendingCount()) > 0 ? 'sync_busy' : null)
+    sync = reason ? { state: 'pending', reason } : { state: 'completed', reason: null }
+  } catch (error) {
+    sync = { state: 'pending', reason: mapCloudSyncError(error) }
+  }
+  return { counts: summary.counts, localRestored: true, sync }
 }
 
 async function enqueueStorageChange(changes) {
@@ -997,20 +1127,21 @@ export function installCloudSyncListeners() {
   listenerInstalled = true
   chrome.storage.onChanged.addListener((changes, areaName) => {
     if (areaName !== 'local') return
+    const uid = getCurrentAuthUser()?.uid
     pendingStorageChanges = pendingStorageChanges.then(() => enqueueStorageChange(changes)).catch(error => {
-      storageSet({ [LAST_ERROR_KEY]: error?.message || 'sync_queue_failed' }).catch(() => undefined)
+      setAccountStatus(uid, { [LAST_ERROR_KEY]: mapCloudSyncError(error) }).catch(() => undefined)
     })
   })
 }
 
 export async function wakeCloudSync() {
-  const status = await storageGet([
+  const stored = await storageGet([
     SYNC_ENABLED_KEY,
     SYNC_PAUSED_KEY,
-    LAST_SYNC_KEY,
-    BLOCKED_UNTIL_KEY,
   ])
-  const skipReason = cloudSyncWakeReason(status)
+  const uid = (await waitForCurrentAuthUser())?.uid
+  const accountStatus = await getAccountStatus(uid, [LAST_SYNC_KEY, BLOCKED_UNTIL_KEY])
+  const skipReason = cloudSyncWakeReason({ ...stored, ...accountStatus })
   if (skipReason) return { skipped: skipReason }
   try {
     return await runCloudSync()
@@ -1021,5 +1152,6 @@ export async function wakeCloudSync() {
 
 export async function clearCloudSyncSession() {
   cachedSubkeys = null
-  await storageRemove([LAST_ERROR_KEY])
+  const uid = getCurrentAuthUser()?.uid
+  if (uid) await storageRemove([LAST_ERROR_KEY, LAST_ERROR_DETAIL_KEY].map(key => accountStorageKey(uid, key)))
 }

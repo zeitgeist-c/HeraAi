@@ -36,6 +36,7 @@ import {
   installCloudSyncListeners,
   linkCloudSyncDevice,
   listCloudSyncDevices,
+  previewEncryptedBackup,
   regenerateCloudRecoveryCode,
   renameCloudSyncDevice,
   revokeCloudSyncDevice,
@@ -46,6 +47,7 @@ import {
   wakeCloudSync,
 } from '../lib/cloudSyncCoordinator.js';
 import { startServiceKeepAlive } from '../lib/serviceKeepAlive.js';
+import { captureMatchesPanel, createPageCapture, PAGE_CAPTURE_STORAGE_KEY, recentPageCaptures } from '../lib/pageCapture.js';
 
 const OFFSCREEN_PATH = 'offscreen.html';
 const OFFSCREEN_REASON = 'WORKERS';
@@ -72,9 +74,25 @@ function compatibleAutoModels({ availableProviders, mimeTypes, mode, tavilyAvail
 let generationQueue = Promise.resolve();
 const latestKeyStatuses = new Map();
 
-const openHeraTab = () => chrome.tabs.create({
-  url: chrome.runtime.getURL('index.html'),
-});
+const openHeraTab = (captureId) => {
+  const url = new URL(chrome.runtime.getURL('index.html'));
+  if (captureId) url.searchParams.set('capture', captureId);
+  return chrome.tabs.create({ url: url.href });
+};
+
+let pageCaptureQueue = Promise.resolve();
+
+function updatePageCaptures(update) {
+  const task = pageCaptureQueue.then(async () => {
+    const stored = await chrome.storage.session.get(PAGE_CAPTURE_STORAGE_KEY);
+    const captures = recentPageCaptures(stored[PAGE_CAPTURE_STORAGE_KEY]);
+    const { next, result } = update(captures);
+    if (next !== captures) await chrome.storage.session.set({ [PAGE_CAPTURE_STORAGE_KEY]: next });
+    return result;
+  });
+  pageCaptureQueue = task.catch(() => undefined);
+  return task;
+}
 
 function enqueueGenerationTask(task) {
   const result = generationQueue.then(task, task);
@@ -695,6 +713,9 @@ async function handleGenerationStart(message) {
     requestMessages[userIndex] = { ...userMessage, id: message.userMessageId };
   }
 
+  const providerMessages = message.includeHistory === false
+    ? requestMessages.filter(item => item.role === 'user' && item.id === message.userMessageId).slice(-1)
+    : requestMessages;
   let startMessage = message;
   if (message.selectionMode === 'auto') {
     const providerIds = [PROVIDERS.GEMINI, PROVIDERS.OPENROUTER];
@@ -704,16 +725,24 @@ async function handleGenerationStart(message) {
     ])));
     const providerResolutions = Object.fromEntries(providerEntries);
     const tavilyResolution = await resolveKeysForRequest('tavily');
-    const attachmentMimeTypes = requestMessages.flatMap(requestMessage => (
-      Array.isArray(requestMessage?.attachments)
-        ? requestMessage.attachments.map(attachment => attachment?.mimeType).filter(Boolean)
-        : []
-    ));
-    const latestUserMessage = [...requestMessages].reverse().find(item => item?.role === 'user');
+    const latestUserMessage = providerMessages.findLast(item => item?.role === 'user');
+    const latestAttachments = Array.isArray(latestUserMessage?.attachments)
+      ? latestUserMessage.attachments
+      : [];
+    const requestedAttachmentIds = new Set(Array.isArray(message.attachmentIds) && message.attachmentIds.length
+      ? message.attachmentIds
+      : latestAttachments.map(attachment => attachment?.id).filter(Boolean));
+    const attachmentMimeTypes = providerMessages
+      .flatMap(item => Array.isArray(item.attachments) ? item.attachments : [])
+      .filter(attachment => requestedAttachmentIds.size
+        ? requestedAttachmentIds.has(attachment?.id)
+        : (attachment?.data || attachment?.modelText))
+      .map(attachment => attachment.mimeType)
+      .filter(mime => typeof mime === 'string' && mime);
     const metadata = {
       text: String(latestUserMessage?.content || ''),
       mode: message.mode || 'chat',
-      turnCount: requestMessages.filter(item => item?.role === 'user').length,
+      turnCount: providerMessages.filter(item => item?.role === 'user').length,
       mimeTypes: attachmentMimeTypes,
     };
     const availableProviders = providerIds.filter(providerId => (
@@ -725,12 +754,14 @@ async function handleGenerationStart(message) {
       mode: metadata.mode,
       tavilyAvailable: (tavilyResolution.keys || []).length > 0,
     });
-    const routerDecision = await classifyWithGemmaRouter({
-      ...metadata,
-      candidates,
-      geminiKeys: providerResolutions[PROVIDERS.GEMINI]?.keys || [],
-      health: storedState?.autoRouterHealth || {},
-    });
+    const routerDecision = candidates.length > 0
+      ? await classifyWithGemmaRouter({
+          ...metadata,
+          candidates,
+          geminiKeys: providerResolutions[PROVIDERS.GEMINI]?.keys || [],
+          health: storedState?.autoRouterHealth || {},
+        })
+      : { fallback: true, updatedHealth: storedState?.autoRouterHealth || {} };
     const localDecision = routerDecision?.fallback === true
       ? selectLocalFallback({
           ...metadata,
@@ -857,7 +888,7 @@ async function handleGenerationStart(message) {
       userMessageId: runningGeneration.userMessageId,
       assistantMessageId: runningGeneration.assistantMessageId,
       startedAt: runningGeneration.startedAt,
-      requestMessages,
+      requestMessages: providerMessages,
       attachmentIds: Array.isArray(startMessage.attachmentIds) ? startMessage.attachmentIds : [],
       webContext: startMessage.webContext || { kind: 'none', urls: [] },
       provider,
@@ -1361,6 +1392,7 @@ const SYNC_REQUEST_TYPES = new Set([
   'SYNC_RENAME_DEVICE',
   'SYNC_DISCONNECT',
   'SYNC_EXPORT_BACKUP',
+  'SYNC_PREVIEW_BACKUP',
   'SYNC_IMPORT_BACKUP',
   'SYNC_REGENERATE_RECOVERY',
   'SYNC_WAKE',
@@ -1423,8 +1455,10 @@ async function handleSyncRequest(message) {
         return { ok: true, ...(await disconnectCloudSync()) };
       case 'SYNC_EXPORT_BACKUP':
         return { ok: true, backup: await exportEncryptedBackup() };
+      case 'SYNC_PREVIEW_BACKUP':
+        return { ok: true, summary: await previewEncryptedBackup(message.backup) };
       case 'SYNC_IMPORT_BACKUP':
-        return { ok: true, ...(await importEncryptedBackup(message.backup)) };
+        return { ok: true, ...(await importEncryptedBackup(message.backup, message.accountUid)) };
       case 'SYNC_REGENERATE_RECOVERY':
         return { ok: true, ...(await regenerateCloudRecoveryCode()) };
       case 'SYNC_WAKE':
@@ -1528,30 +1562,17 @@ chrome.runtime.onInstalled.addListener(() => {
   });
 });
 
-// Preserve the selected-text context-menu flow.
 chrome.contextMenus.onClicked.addListener((info, tab) => {
-  if (info.menuItemId === 'heraai-send' && info.selectionText) {
-    chrome.storage.local.set({ selectedText: info.selectionText }, () => {
-      if (tab?.windowId && chrome.sidePanel?.open) {
-        chrome.sidePanel.open({ windowId: tab.windowId }).catch(() => (
-          openHeraTab().catch((error) => console.error(error))
-        ));
-      } else {
-        openHeraTab().catch((error) => console.error(error));
-      }
-    });
-  }
-  if (info.menuItemId === 'heraai-page' && info.pageUrl) {
-    chrome.storage.local.set({ pendingPageUrl: info.pageUrl }, () => {
-      if (tab?.windowId && chrome.sidePanel?.open) {
-        chrome.sidePanel.open({ windowId: tab.windowId }).catch(() => (
-          openHeraTab().catch((error) => console.error(error))
-        ));
-      } else {
-        openHeraTab().catch((error) => console.error(error));
-      }
-    });
-  }
+  const capture = createPageCapture(info, tab);
+  if (!capture) return;
+  const queued = updatePageCaptures(captures => ({ next: recentPageCaptures([...captures, capture]) }));
+  // Call immediately while the context-menu user gesture is still active.
+  const opened = chrome.sidePanel?.open
+    ? chrome.sidePanel.open({ windowId: capture.windowId }).then(() => true, () => false)
+    : Promise.resolve(false);
+  void Promise.all([queued, opened]).then(([, openedInPanel]) => (
+    openedInPanel ? undefined : openHeraTab(capture.id)
+  )).catch(error => console.error('Page capture transfer failed', error));
 });
 
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
@@ -1564,6 +1585,16 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   }
 
   if (!message?.type || message.forwardedBy === 'service_worker') return false;
+
+  if (message.type === 'TAKE_PAGE_CAPTURE') {
+    if (!sender.url?.startsWith(chrome.runtime.getURL(''))) return false;
+    const windowId = sender.tab?.windowId ?? message.windowId;
+    updatePageCaptures(captures => {
+      const result = captures.find(capture => captureMatchesPanel(capture, windowId, message.captureId)) || null;
+      return { next: result ? captures.filter(capture => capture.id !== result.id) : captures, result };
+    }).then(capture => sendResponse({ ok: true, capture }), () => sendResponse({ ok: false }));
+    return true;
+  }
 
   if (AUTH_REQUEST_TYPES.has(message.type)) {
     // Google sign-in makes the user wait: the service is kept awake meanwhile,

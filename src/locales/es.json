@@ -7,6 +7,18 @@
       "sync": "Nube"
     },
     "sync": {
+      "backup_prepared": "Se ha preparado la copia de seguridad cifrada.",
+      "last_backup_prepared": "Última copia de seguridad preparada",
+      "pending_device": "Operaciones pendientes en este dispositivo",
+      "status_offline": "Sin conexión",
+      "backup_scope": "Las copias de seguridad cifradas contienen chats, ajustes, estadísticas y claves de API. Se incluyen los metadatos de los archivos adjuntos. El contenido de los archivos permanece en este dispositivo.",
+      "backup_preview": "Vista previa de la copia de seguridad",
+      "backup_counts": "Chats: {{sessions}} · Grupos de claves: {{apiKeyPools}} · Ajustes: {{settings}}",
+      "backup_replace_notice": "Al restaurar la copia, los chats de este dispositivo se reemplazarán por los de la copia de seguridad.",
+      "confirm_restore": "Restaurar esta copia de seguridad",
+      "restore_local_complete": "La copia de seguridad se restauró en este dispositivo.",
+      "restore_cloud_complete": "La sincronización con la nube se completó.",
+      "restore_cloud_pending": "La sincronización con la nube está pendiente. Puedes volver a intentarla sin restaurar la copia de seguridad de nuevo.",
       "title": "Comparte con tu cuenta de Google",
       "description": "Sincroniza ajustes, chats, estadísticas y claves de API cifradas entre navegadores de la misma cuenta de Google. Los archivos adjuntos permanecen en el dispositivo.",
       "sign_in": "Iniciar sesión con Google",
@@ -136,6 +148,8 @@
       "save_failed": "No se pudieron guardar los ajustes: es posible que el almacenamiento del navegador esté lleno."
     },
     "keys": {
+      "cooldown_remaining": "Espera: {{seconds}} s",
+      "cooldown_remaining_min": "Espera: {{minutes}} min",
       "title": "Claves de API",
       "gemini_section": "Claves de API de Gemini",
       "openrouter_section": "Claves de API de OpenRouter",
@@ -209,6 +223,53 @@
     }
   },
   "chat": {
+    "composer_context": {
+      "page": "Preguntar sobre esta página",
+      "remove_page": "Quitar el contexto de la página",
+      "selection_truncated": "Solo se enviará el inicio de la selección.",
+      "explain": "Explicar",
+      "summarize": "Resumir",
+      "translate": "Traducir",
+      "question": "Hacer una pregunta",
+      "context": "Contexto de la solicitud",
+      "omit": "Omitir {{item}} en esta solicitud",
+      "history": "Incluir el historial del chat",
+      "clear_command": "Quitar el comando preparado",
+      "restore_omitted": "Volver a incluir los elementos omitidos",
+      "default_prompt": "Ayúdame a entender el texto seleccionado.",
+      "explain_prompt": "Explica el contenido seleccionado.",
+      "summarize_prompt": "Resume el contenido seleccionado.",
+      "translate_prompt": "Traduce el contenido seleccionado al idioma actual de la interfaz.",
+      "selection_label": "Texto seleccionado",
+      "reference_instruction": "Usa las selecciones siguientes como citas de referencia."
+    },
+    "quick_commands": {
+      "title": "Comandos rápidos",
+      "incompatible": "Primero añade una entrada compatible.",
+      "edit": "Editar",
+      "up": "Mover hacia arriba",
+      "down": "Mover hacia abajo",
+      "delete": "Eliminar",
+      "name": "Nombre del comando",
+      "prompt": "Instrucción del comando",
+      "inputs": "Entradas compatibles",
+      "text": "Texto",
+      "image": "Imagen",
+      "file": "Archivo",
+      "save_changes": "Guardar cambios",
+      "add": "Añadir comando",
+      "write_error": "No se pudo guardar el comando.",
+      "quick_command_invalid": "Introduce un nombre, una instrucción y al menos un tipo de entrada.",
+      "quick_command_missing": "Este comando ya no existe.",
+      "quick_command_limit": "La lista de comandos está llena."
+    },
+    "branch": {
+      "open": "Abrir una nueva rama",
+      "source": "Abrir el chat original",
+      "title": "{{title}} — rama",
+      "error": "No se pudo crear la rama del chat."
+    },
+    "voice_live": "EN DIRECTO",
     "placeholder": "Pregunta lo que quieras a HeraAi...",
     "ai_disclaimer": "La IA puede cometer errores.\nComprueba la información importante.",
     "attachment": "Adjunto",
@@ -363,6 +424,8 @@
       "nemotron_3_super": "Nemotron 3 Super"
     },
     "sources_label": "Fuentes",
+    "source_reference": "Fuente {{number}}",
+    "source_excerpt": "Extracto del texto recuperado",
     "status": {
       "thinking": "Pensando...",
       "selecting_model": "Pensando... Seleccionando un modelo",

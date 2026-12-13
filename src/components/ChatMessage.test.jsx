@@ -1,8 +1,8 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import toast from 'react-hot-toast'
 
-import '../i18n'
+import i18n from '../i18n'
 import ChatMessage from './ChatMessage'
 
 const retryModels = [
@@ -28,6 +28,33 @@ const modelLabels = {
   'gpt-oss:120b': 'GPT-OSS 120B',
   'nemotron-3-ultra': 'Nemotron 3 Ultra',
 }
+
+describe('ChatMessage branch action', () => {
+  it.each(['user', 'model'])('opens a new branch at the selected %s message', (role) => {
+    const message = { id: `${role}-message`, role, status: 'done', content: 'Branch here' }
+    const onBranch = vi.fn()
+    render(<ChatMessage message={message} onBranch={onBranch} />)
+
+    fireEvent.click(screen.getByRole('button', { name: /Open a new branch|Yeni dal aç/i }))
+    expect(onBranch).toHaveBeenCalledOnce()
+    expect(onBranch).toHaveBeenCalledWith(message)
+  })
+
+  it('updates the disabled action and hides it on unfinished replies', () => {
+    const message = { id: 'assistant-message', role: 'model', status: 'done', content: 'Complete answer' }
+    const onBranch = vi.fn()
+    const { rerender } = render(<ChatMessage message={message} onBranch={onBranch} branchDisabled />)
+    const findAction = () => screen.queryByRole('button', { name: /Open a new branch|Yeni dal aç/i })
+    expect(findAction()).toBeDisabled()
+
+    rerender(<ChatMessage message={message} onBranch={onBranch} />)
+    expect(findAction()).toBeEnabled()
+
+    rerender(<ChatMessage message={{ ...message, status: 'streaming' }} onBranch={onBranch} />)
+    expect(findAction()).not.toBeInTheDocument()
+    expect(onBranch).not.toHaveBeenCalled()
+  })
+})
 
 describe('ChatMessage copy actions', () => {
   const writeText = vi.fn()
@@ -322,6 +349,25 @@ describe('ChatMessage copy actions', () => {
     await waitFor(() => expect(writeText).toHaveBeenCalledWith('const answer = 42'))
   })
 
+  it('copies an unlabeled code fence without nesting preformatted blocks', async () => {
+    writeText.mockResolvedValue()
+    const { container } = render(<ChatMessage message={{ id: 2, role: 'model', content: '```\nconst answer = 42\n```' }} />)
+
+    expect(container.querySelectorAll('pre')).toHaveLength(1)
+    expect(container.querySelector('pre > code')).toHaveTextContent('const answer = 42')
+    fireEvent.click(screen.getByRole('button', { name: /Copy code|Kodu kopyala/i }))
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith('const answer = 42'))
+  })
+
+  it('rerenders when only the generation error code changes', () => {
+    const message = { id: 2, role: 'model', content: '', status: 'error' }
+    const { rerender } = render(<ChatMessage message={message} />)
+
+    rerender(<ChatMessage message={{ ...message, errorCode: 'timeout' }} />)
+
+    expect(screen.getByText(i18n.t('chat.generation_errors.timeout'))).toBeInTheDocument()
+  })
+
   it('reports clipboard failures without showing a false success state', async () => {
     const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
     const toastError = vi.spyOn(toast, 'error')
@@ -479,6 +525,50 @@ describe('ChatMessage copy actions', () => {
     />)
 
     expect(screen.getByTestId('response-duration')).toBeInTheDocument()
+  })
+})
+
+describe('ChatMessage inline research citations', () => {
+  beforeEach(async () => {
+    await i18n.changeLanguage('en')
+  })
+
+  it('opens the matching excerpt inline and returns focus to the exact citation when closed', () => {
+    const url = 'https://example.com/report#results'
+    render(<ChatMessage showSources message={{
+      id: 'answer', role: 'model', status: 'completed', content: 'First finding [1]. Next finding [1]. Unknown [9].',
+      sources: [{ index: 1, title: 'Market note', url, excerpt: 'Original source text.' }],
+    }} />)
+
+    const [first, second] = screen.getAllByRole('button', { name: 'Source 1' })
+    expect(screen.queryByRole('button', { name: 'Source 9' })).not.toBeInTheDocument()
+    expect(screen.getByText(/Unknown \[9\]/)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /Market note/ })).toHaveAttribute('href', url)
+
+    fireEvent.click(second)
+    expect(first).toHaveAttribute('aria-expanded', 'false')
+    expect(second).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getByRole('region', { name: 'Source 1' })).toHaveTextContent('Original source text.')
+    const article = screen.getByRole('link', { name: url })
+    expect(article).toHaveFocus()
+    expect(article).toHaveAttribute('href', url)
+
+    fireEvent.keyDown(article, { key: 'Escape' })
+    expect(screen.queryByRole('region', { name: 'Source 1' })).not.toBeInTheDocument()
+    expect(second).toHaveFocus()
+  })
+
+  it('does not activate citations until text belongs to a saved response', () => {
+    const message = { id: 'answer', role: 'model', status: 'streaming', content: 'Finding [1].' }
+    const { rerender } = render(<ChatMessage message={message} />)
+    expect(screen.queryByRole('button', { name: 'Source 1' })).not.toBeInTheDocument()
+    rerender(<ChatMessage showSources message={{ ...message, status: 'cancelled', sources: [
+      { index: 1, kind: 'url', title: 'Original page', url: 'https://example.com/page' },
+    ] }} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Source 1' }))
+    expect(within(screen.getByRole('region', { name: 'Source 1' })).getByText('Original page')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'https://example.com/page' })).toHaveAttribute('href', 'https://example.com/page')
+    expect(screen.queryByText('Excerpt from retrieved text')).not.toBeInTheDocument()
   })
 })
 

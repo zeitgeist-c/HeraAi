@@ -82,6 +82,22 @@ describe('OpenRouter provider adapter', () => {
     expect(body.model).toBe(OPENROUTER_MODEL)
   })
 
+  it('finishes at the DONE event even when the transport has not closed', async () => {
+    const response = streamResponse([
+      'data: {"choices":[{"delta":{"content":"finished"}}]}\n\ndata: [DONE]\n\n',
+    ])
+    const reader = response.body.getReader()
+    const read = vi.fn(reader.read).mockImplementationOnce(reader.read).mockImplementation(() => new Promise(() => {}))
+    response.body.getReader = () => ({ read })
+    global.fetch.mockResolvedValue(response)
+
+    const events = await collect(streamRemoteProvider('openrouter', messages, {}, keys))
+
+    expect(events.at(-1)).toEqual({ event: 'chunk', data: { text: 'finished' } })
+    expect(read).toHaveBeenCalledTimes(1)
+    expect(global.fetch.mock.calls[0][1].signal.aborted).toBe(true)
+  })
+
   it('sends the selected catalog model and routes nothing on its own', async () => {
     global.fetch.mockResolvedValue(streamResponse([
       'data: {"model":"nvidia/nemotron-3.5-super-vl:free","choices":[{"delta":{"content":"hi"}}]}\n\n',
@@ -233,6 +249,7 @@ describe('OpenRouter provider adapter', () => {
 
   it.each([
     [401, 'api_key_invalid'],
+    [402, 'quota_exceeded'],
     [429, 'rate_limited'],
     [503, 'service_unavailable'],
   ])('maps HTTP %i to %s', async (status, code) => {
@@ -337,6 +354,21 @@ describe('OpenRouter request guards', () => {
     expect(events.some(event => event.event === 'error')).toBe(false)
     expect(events).toContainEqual({ event: 'chunk', data: { text: 'Metin yaniti' } })
     expect(global.fetch).toHaveBeenCalled()
+  })
+
+  it('omits attachment-only history when there is no attachment payload', async () => {
+    global.fetch.mockResolvedValue(streamResponse(['data: {"choices":[{"delta":{"content":"ok"}}]}\n\n']))
+    const history = [
+      { role: 'user', content: '', attachments: [{ id: 'past', mimeType: 'image/png' }] },
+      { role: 'model', content: 'Previous answer' },
+      { role: 'user', content: 'Current question' },
+    ]
+
+    await collect(streamRemoteProvider('openrouter', history, {}, keys))
+
+    expect(JSON.parse(global.fetch.mock.calls[0][1].body).messages).toEqual([
+      { role: 'user', content: 'Current question' },
+    ])
   })
 
   it('reports an invalid key without switching models', async () => {

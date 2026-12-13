@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import { appendLiveText, floatTo16BitPCM, LiveTranscriber, supportsLiveDictation } from './liveTranscribe'
+import { appendLiveText, defaultAudioStack, floatTo16BitPCM, LiveTranscriber, supportsLiveDictation } from './liveTranscribe'
 
 describe('liveTranscribe helpers', () => {
   it('reports live dictation as unsupported without AudioContext', () => {
@@ -26,6 +26,57 @@ function fakeSession() {
 }
 
 describe('LiveTranscriber', () => {
+  it('stops capture at the end marker while waiting for the final transcript', async () => {
+    vi.useFakeTimers()
+    try {
+      const session = fakeSession()
+      let emitPcm
+      const stop = vi.fn()
+      const final = vi.fn()
+      const transcriber = new LiveTranscriber({
+        createClient: () => ({ live: { connect: async () => session } }),
+        createAudioStack: async (_stream, onPcm) => {
+          emitPcm = onPcm
+          return { sampleRate: 16000, stop }
+        },
+        onFinal: final,
+      })
+      await transcriber.start({ apiKey: 'key', stream: {} })
+
+      const finishing = transcriber.finish()
+      emitPcm(new Float32Array([0.5]))
+      transcriber.handleMessage({ serverContent: { inputTranscription: { text: 'last word' } } })
+      expect(stop).toHaveBeenCalledTimes(1)
+      expect(session.sent).toEqual([{ audioStreamEnd: true }])
+      expect(session.closed).toBe(false)
+      expect(final).toHaveBeenCalledWith('last word')
+
+      await vi.runAllTimersAsync()
+      await finishing
+      expect(session.closed).toBe(true)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('releases a partially initialized audio graph when worklet loading fails', async () => {
+    const disconnect = vi.fn()
+    const close = vi.fn()
+    vi.stubGlobal('AudioContext', class {
+      audioWorklet = { addModule: async () => { throw new Error('worklet-load-failed') } }
+      createMediaStreamSource = () => ({ disconnect })
+      close = close
+    })
+    vi.stubGlobal('AudioWorkletNode', class {})
+    try {
+      await expect(defaultAudioStack({}, vi.fn())).rejects.toThrow('worklet-load-failed')
+      expect(disconnect).toHaveBeenCalledOnce()
+      expect(close).toHaveBeenCalledOnce()
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
   it('connects, routes transcripts, and streams PCM as base64', async () => {
     const session = fakeSession()
     const connect = vi.fn().mockResolvedValue(session)

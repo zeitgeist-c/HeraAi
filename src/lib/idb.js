@@ -49,9 +49,21 @@ export function openDatabase({ name, version = 1, stores = [] }) {
         }
       }
     }
-    request.onsuccess = () => resolve(request.result)
+    let blocked = false
+    request.onsuccess = () => {
+      const db = request.result
+      if (blocked) {
+        db.close()
+        return
+      }
+      db.onversionchange = () => db.close()
+      resolve(db)
+    }
     request.onerror = () => reject(request.error || new Error('idb_open_failed'))
-    request.onblocked = () => reject(new Error('idb_blocked'))
+    request.onblocked = () => {
+      blocked = true
+      reject(new Error('idb_blocked'))
+    }
   })
 }
 
@@ -113,8 +125,13 @@ export function idbGetOrPut(db, store, key, uret) {
         sonuc = istek.result
         return
       }
-      sonuc = uret()
-      hedef.put(sonuc)
+      try {
+        sonuc = uret()
+        hedef.put(sonuc)
+      } catch (error) {
+        reject(error)
+        tx.abort()
+      }
     }
     tx.oncomplete = () => resolve(sonuc)
     tx.onerror = () => reject(tx.error || new Error('idb_tx_failed'))
@@ -152,10 +169,6 @@ export function idbDeleteMatching(db, store, records) {
 }
 
 /**
- * Asks the browser for persistent storage. Prevents IndexedDB from being evicted
- * silently on a low disk; when unsupported it silently continues.
- */
-/**
  * Time-limited lease lock. Because the read and the write happen in the same
  * transaction two tabs cannot take the lock at the same time. If the service worker
  * terminates unexpectedly the lock frees itself when the TTL expires.
@@ -192,13 +205,23 @@ export function acquireLease(db, metaStore, name, { owner, now = Date.now(), ttl
 }
 
 /** Releases the lock; does nothing if the owner is different. */
-export async function releaseLease(db, metaStore, name, owner) {
-  const anahtar = `lease:${name}`
-  const mevcut = await idbGet(db, metaStore, anahtar)
-  if (!mevcut) return true
-  if (owner && mevcut.owner !== owner) return false
-  await idbDelete(db, metaStore, anahtar)
-  return true
+export function releaseLease(db, metaStore, name, owner) {
+  return new Promise((resolve, reject) => {
+    const transaction = db.transaction(metaStore, 'readwrite')
+    const store = transaction.objectStore(metaStore)
+    const key = `lease:${name}`
+    const request = store.get(key)
+    let released = true
+    request.onsuccess = () => {
+      const current = request.result
+      if (!current) return
+      released = !owner || current.owner === owner
+      if (released) store.delete(key)
+    }
+    transaction.oncomplete = () => resolve(released)
+    transaction.onerror = () => reject(transaction.error || new Error('idb_tx_failed'))
+    transaction.onabort = () => reject(transaction.error || new Error('idb_tx_aborted'))
+  })
 }
 
 export async function readLease(db, metaStore, name, { now = Date.now() } = {}) {

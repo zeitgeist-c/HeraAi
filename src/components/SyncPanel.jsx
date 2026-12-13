@@ -53,6 +53,8 @@ function SyncPanel() {
   const [recoveryCode, setRecoveryCode] = useState('')
   const [recoveryInput, setRecoveryInput] = useState('')
   const [cleanupResult, setCleanupResult] = useState(null)
+  const [pendingRestore, setPendingRestore] = useState(null)
+  const [restoreResult, setRestoreResult] = useState(null)
   const [busy, setBusy] = useState(null)
   const [renamingId, setRenamingId] = useState(null)
   const [labelDraft, setLabelDraft] = useState('')
@@ -63,6 +65,7 @@ function SyncPanel() {
   // setting).
   const [autoSettings, setAutoSettings] = useState(null)
   const backupInputRef = useRef(null)
+  const restoreConfirmationRef = useRef(null)
   const renameInputRef = useRef(null)
 
   const refresh = useCallback(async () => {
@@ -112,10 +115,32 @@ function SyncPanel() {
     if (renamingId) renameInputRef.current?.focus()
   }, [renamingId])
 
+  useEffect(() => {
+    if (pendingRestore) restoreConfirmationRef.current?.focus()
+  }, [pendingRestore])
+
+  useEffect(() => {
+    const offline = () => setStatus(current => current ? { ...current, online: false } : current)
+    window.addEventListener('online', refreshWithFeedback)
+    window.addEventListener('offline', offline)
+    return () => {
+      window.removeEventListener('online', refreshWithFeedback)
+      window.removeEventListener('offline', offline)
+    }
+  }, [refreshWithFeedback])
+
   // Error code -> UI text. Raw Chrome texts are reduced to a code, so only
   // sentences that have a translation in both languages reach the screen.
   const syncErrorMessage = code => t(`setup.sync.errors.${code}`, { defaultValue: '' })
     || t('setup.sync.error', { code })
+
+  const refreshAfterSuccess = async () => {
+    try {
+      await refresh()
+    } catch (error) {
+      notifyError(syncErrorMessage(describeRuntimeError(error)))
+    }
+  }
 
   const perform = async (name, action, successMessage) => {
     setBusy(name)
@@ -123,7 +148,7 @@ function SyncPanel() {
       const response = await action()
       if (!response?.ok) throw new Error(response?.errorCode || 'sync_failed')
       if (successMessage) notifySuccess(successMessage)
-      await refresh()
+      await refreshAfterSuccess()
       return response
     } catch (error) {
       notifyError(syncErrorMessage(describeRuntimeError(error)))
@@ -191,11 +216,19 @@ function SyncPanel() {
     }
   }
 
-  const handleSignOut = () => perform(
-    'signout',
-    () => sendRuntimeMessage({ type: 'AUTH_SIGN_OUT' }),
-    t('setup.sync.signed_out'),
-  )
+  const handleSignOut = async () => {
+    const response = await perform(
+      'signout',
+      () => sendRuntimeMessage({ type: 'AUTH_SIGN_OUT' }),
+      t('setup.sync.signed_out'),
+    )
+    if (response) {
+      setRecoveryCode('')
+      setRecoveryInput('')
+      setPendingRestore(null)
+      setRestoreResult(null)
+    }
+  }
 
   // Encrypted space setup: when the channel drops the space may really have
   // been created but the recovery code does not reach the panel. Since the code
@@ -208,7 +241,7 @@ function SyncPanel() {
       if (!response?.ok) throw new Error(response?.errorCode || 'sync_failed')
       if (response.recoveryCode) setRecoveryCode(response.recoveryCode)
       notifySuccess(t('setup.sync.initialized'))
-      await refresh()
+      await refreshAfterSuccess()
       return response
     } catch (error) {
       const code = describeRuntimeError(error)
@@ -221,7 +254,7 @@ function SyncPanel() {
         })
         if (created) {
           notifyError(t('setup.sync.initialized_without_code'))
-          await refresh()
+          await refreshAfterSuccess()
           return { ok: true, accountExists: true }
         }
       }
@@ -257,7 +290,7 @@ function SyncPanel() {
         throw new Error(code)
       }
       notifySuccess(t('setup.sync.completed'))
-      await refresh()
+      await refreshAfterSuccess()
       return response
     } catch (error) {
       const code = describeRuntimeError(error)
@@ -271,7 +304,7 @@ function SyncPanel() {
         })
         if (fresh) {
           notifySuccess(t('setup.sync.completed'))
-          await refresh()
+          await refreshAfterSuccess()
           return { ok: true, status: fresh }
         }
       }
@@ -349,6 +382,15 @@ function SyncPanel() {
     if (response?.recoveryCode) setRecoveryCode(response.recoveryCode)
   }
 
+  const copyRecoveryCode = async () => {
+    try {
+      await navigator.clipboard.writeText(recoveryCode)
+      notifySuccess(t('setup.sync.copied'))
+    } catch {
+      notifyError(t('chat.tooltips.copy_failed'))
+    }
+  }
+
   const handleLegacyCleanup = async () => {
     if (!globalThis.confirm(t('setup.sync.legacy_cleanup_confirm'))) return
     const response = await perform(
@@ -363,7 +405,6 @@ function SyncPanel() {
     const response = await perform(
       'backup-export',
       () => sendRuntimeMessage({ type: 'SYNC_EXPORT_BACKUP' }),
-      t('setup.sync.backup_exported'),
     )
     if (!response?.backup) return
     const blob = new Blob([JSON.stringify(response.backup, null, 2)], { type: 'application/json' })
@@ -373,24 +414,67 @@ function SyncPanel() {
     link.download = `HeraAi-${new Date().toISOString().slice(0, 10)}.heraai-backup`
     link.click()
     URL.revokeObjectURL(url)
+    notifySuccess(t('setup.sync.backup_prepared'))
   }
 
   const handleImportBackup = async event => {
     const file = event.target.files?.[0]
     event.target.value = ''
     if (!file) return
+    setPendingRestore(null)
+    setRestoreResult(null)
+    setBusy('backup-preview')
     try {
       const backup = JSON.parse(await file.text())
-      await perform(
-        'backup-import',
-        () => sendRuntimeMessage({ type: 'SYNC_IMPORT_BACKUP', backup }),
-        t('setup.sync.backup_imported'),
-      )
-    } catch {
-      // On a broken/wrong file the parser's raw English text is not shown.
-      notifyError(t('setup.sync.errors.backup_invalid'))
+      const response = await sendRuntimeMessage({ type: 'SYNC_PREVIEW_BACKUP', backup })
+      if (!response?.ok || !response.summary?.accountUid) throw new Error(response?.errorCode || 'backup_invalid')
+      setPendingRestore({ backup, fileName: file.name, summary: response.summary })
+    } catch (error) {
+      const code = describeRuntimeError(error)
+      notifyError(syncErrorMessage(code === 'sync_failed' ? 'backup_invalid' : code))
+    } finally {
+      setBusy(null)
     }
   }
+
+  const confirmRestore = async () => {
+    if (!pendingRestore || pendingRestore.summary.accountUid !== status?.user?.uid) return
+    const { backup, summary } = pendingRestore
+    const startedAt = Date.now()
+    const response = await perform('backup-import', () => (
+      sendRuntimeMessage({ type: 'SYNC_IMPORT_BACKUP', backup, accountUid: summary.accountUid })
+    ))
+    if (!response?.localRestored) return
+    setPendingRestore(null)
+    setRestoreResult({ accountUid: summary.accountUid, sync: response.sync, startedAt })
+  }
+
+  const syncFacts = status?.signedIn && (
+    <dl className="mt-3 grid grid-cols-2 gap-2 text-[11px]">
+      <div><dt className="text-muted-foreground">{t('setup.sync.last_sync')}</dt><dd className="mt-0.5 font-medium">{formatDate(status.lastSyncAt)}</dd></div>
+      <div><dt className="text-muted-foreground">{t(status.pendingScope === 'device' ? 'setup.sync.pending_device' : 'setup.sync.pending')}</dt><dd className="mt-0.5 font-medium">{typeof status.pending === 'number' ? status.pending : '—'}</dd></div>
+      <div><dt className="text-muted-foreground">{t('setup.sync.last_backup_prepared')}</dt><dd className="mt-0.5 font-medium">{formatDate(status.lastBackupPreparedAt)}</dd></div>
+    </dl>
+  )
+  const restoreNotice = restoreResult?.accountUid && restoreResult.accountUid === status?.user?.uid && (
+    <div role="status" className="rounded-lg border border-border/70 bg-secondary/30 p-2.5 text-xs">
+      <p className="font-medium">{t('setup.sync.restore_local_complete')}</p>
+      <p className="mt-1 text-muted-foreground">{t(restoreResult.sync?.state === 'completed'
+        || (status.pending === 0 && status.lastSyncAt >= restoreResult.startedAt)
+        ? 'setup.sync.restore_cloud_complete' : 'setup.sync.restore_cloud_pending')}</p>
+    </div>
+  )
+
+  const recoveryNotice = recoveryCode && (
+    <div className="rounded-xl border border-red-500/30 bg-red-500/[0.06] p-4">
+      <p className="text-xs font-semibold text-red-600 dark:text-red-300">{t('setup.sync.save_recovery_title')}</p>
+      <p className="mt-1 text-[11px] leading-relaxed text-muted-foreground">{t('setup.sync.save_recovery_description')}</p>
+      <div className="mt-3 flex items-center gap-2 rounded-lg border border-red-500/20 bg-background/80 p-2">
+        <code className="min-w-0 flex-1 break-all text-[11px]">{recoveryCode}</code>
+        <button type="button" onClick={copyRecoveryCode} aria-label={t('chat.tooltips.copy')} className="hera-icon-button"><Copy className="h-4 w-4" /></button>
+      </div>
+    </div>
+  )
 
   if (!status) {
     return <div className="flex min-h-48 items-center justify-center"><Loader2 className="h-5 w-5 animate-spin text-primary" /></div>
@@ -418,6 +502,8 @@ function SyncPanel() {
     const errorCode = status.lastErrorCode || status.lastError || 'sync_failed'
     return (
       <div className="flex flex-col gap-4">
+        {recoveryNotice}
+        {restoreNotice}
         <div className="rounded-xl border border-amber-500/25 bg-amber-500/[0.07] p-4">
           <div className="flex items-center gap-2 text-sm font-semibold">
             <CloudOff className="h-4 w-4 text-amber-500" />
@@ -426,6 +512,7 @@ function SyncPanel() {
           <p className="mt-2 text-[11px] leading-relaxed text-muted-foreground">
             {t(`setup.sync.errors.${errorCode}`, { defaultValue: t('setup.sync.errors.sync_failed') })}
           </p>
+          {syncFacts}
           {Number(status.blockedUntil) > Date.now() && (
             <p className="mt-2 text-[10px] text-amber-500">
               {t('setup.sync.blocked_until', { date: formatDate(status.blockedUntil) })}
@@ -447,6 +534,7 @@ function SyncPanel() {
   if (!status.accountExists) {
     return (
       <div className="flex flex-col gap-4">
+        {recoveryNotice}
         <div className="rounded-xl border border-primary/20 bg-primary/[0.05] p-4">
           <div className="flex items-center gap-2 text-sm font-semibold"><ShieldCheck className="h-4 w-4 text-primary" />{t('setup.sync.first_device_title')}</div>
           <p className="mt-2 text-[11px] leading-relaxed text-muted-foreground">{t('setup.sync.first_device_description')}</p>
@@ -455,7 +543,7 @@ function SyncPanel() {
           {busy === 'initialize' ? <Loader2 className="h-4 w-4 animate-spin" /> : <KeyRound className="h-4 w-4" />}
           {t('setup.sync.create_account')}
         </button>
-        <button type="button" onClick={handleSignOut} className="text-xs text-muted-foreground hover:text-foreground">{t('setup.sync.sign_out')}</button>
+        <button type="button" onClick={handleSignOut} disabled={busy !== null} className="text-xs text-muted-foreground hover:text-foreground">{t('setup.sync.sign_out')}</button>
       </div>
     )
   }
@@ -472,7 +560,7 @@ function SyncPanel() {
           {busy === 'link' ? <Loader2 className="h-4 w-4 animate-spin" /> : <Smartphone className="h-4 w-4" />}
           {t('setup.sync.link_device')}
         </button>
-        <button type="button" onClick={handleSignOut} className="text-xs text-muted-foreground hover:text-foreground">{t('setup.sync.sign_out')}</button>
+        <button type="button" onClick={handleSignOut} disabled={busy !== null} className="text-xs text-muted-foreground hover:text-foreground">{t('setup.sync.sign_out')}</button>
       </div>
     )
   }
@@ -494,26 +582,14 @@ function SyncPanel() {
 
   return (
     <div className="flex flex-col gap-4">
-      {recoveryCode && (
-        <div className="rounded-xl border border-red-500/30 bg-red-500/[0.06] p-4">
-          <p className="text-xs font-semibold text-red-600 dark:text-red-300">{t('setup.sync.save_recovery_title')}</p>
-          <p className="mt-1 text-[11px] leading-relaxed text-muted-foreground">{t('setup.sync.save_recovery_description')}</p>
-          <div className="mt-3 flex items-center gap-2 rounded-lg border border-red-500/20 bg-background/80 p-2">
-            <code className="min-w-0 flex-1 break-all text-[11px]">{recoveryCode}</code>
-            <button type="button" onClick={() => navigator.clipboard.writeText(recoveryCode).then(() => notifySuccess(t('setup.sync.copied')))} className="hera-icon-button"><Copy className="h-4 w-4" /></button>
-          </div>
-        </div>
-      )}
+      {recoveryNotice}
 
       <div className="rounded-xl border border-border/70 bg-secondary/30 p-3">
         <div className="flex items-center justify-between gap-2">
-          <span className="flex items-center gap-2 text-xs font-semibold">{deviceDisabled || status.paused ? <CloudOff className="h-4 w-4 text-amber-500" /> : <Cloud className="h-4 w-4 text-green-500" />}{deviceDisabled ? t('setup.sync.device_disabled_status') : status.paused ? t('setup.sync.status_paused') : t('setup.sync.status_active')}</span>
+          <span className="flex items-center gap-2 text-xs font-semibold">{deviceDisabled || status.paused || status.online === false ? <CloudOff className="h-4 w-4 text-amber-500" /> : <Cloud className="h-4 w-4 text-green-500" />}{deviceDisabled ? t('setup.sync.device_disabled_status') : status.paused ? t('setup.sync.status_paused') : status.online === false ? t('setup.sync.status_offline') : t('setup.sync.status_active')}</span>
           <span className="text-[10px] text-muted-foreground">{status.user?.email}</span>
         </div>
-        <dl className="mt-3 grid grid-cols-2 gap-2 text-[11px]">
-          <div><dt className="text-muted-foreground">{t('setup.sync.last_sync')}</dt><dd className="mt-0.5 font-medium">{formatDate(status.lastSyncAt)}</dd></div>
-          <div><dt className="text-muted-foreground">{t('setup.sync.pending')}</dt><dd className="mt-0.5 font-medium">{status.pending || 0}</dd></div>
-        </dl>
+        {syncFacts}
         {status.lastError && (
           <p className="mt-3 break-all text-[10px] text-destructive">
             {t(`setup.sync.errors.${status.lastErrorCode || status.lastError}`, {
@@ -723,12 +799,25 @@ function SyncPanel() {
 
       <section>
         <h3 className="mb-2 text-xs font-semibold">{t('setup.sync.backup_title')}</h3>
-        <p className="mb-2 text-[10px] leading-relaxed text-muted-foreground">{t('setup.sync.backup_description')}</p>
-        <input ref={backupInputRef} type="file" accept=".heraai-backup,application/json" onChange={handleImportBackup} className="hidden" />
+        <p className="mb-2 text-[10px] leading-relaxed text-muted-foreground">{t('setup.sync.backup_scope')}</p>
+        <input ref={backupInputRef} type="file" accept=".heraai-backup,application/json" onChange={handleImportBackup} className="hidden" aria-label={t('setup.sync.import_backup')} />
         <div className="grid grid-cols-2 gap-2">
           <button type="button" onClick={handleExportBackup} disabled={busy !== null} className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border border-border text-[11px] font-semibold hover:bg-secondary disabled:opacity-50"><Download className="h-3.5 w-3.5" />{t('setup.sync.export_backup')}</button>
           <button type="button" onClick={() => backupInputRef.current?.click()} disabled={busy !== null} className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border border-border text-[11px] font-semibold hover:bg-secondary disabled:opacity-50"><Upload className="h-3.5 w-3.5" />{t('setup.sync.import_backup')}</button>
         </div>
+        {pendingRestore && pendingRestore.summary.accountUid === status.user?.uid && (
+          <section aria-label={t('setup.sync.backup_preview')} className="mt-2 space-y-2 rounded-lg border border-border/70 p-2.5 text-xs">
+            <h4 ref={restoreConfirmationRef} tabIndex={-1} className="font-medium">{t('setup.sync.backup_preview')}</h4>
+            <p className="break-all">{pendingRestore.fileName} · {formatDate(pendingRestore.summary.createdAt)}</p>
+            <p className="text-muted-foreground">{t('setup.sync.backup_counts', pendingRestore.summary.counts)}</p>
+            {pendingRestore.summary.replacesSessions && <p className="text-destructive">{t('setup.sync.backup_replace_notice')}</p>}
+            <div className="flex flex-wrap gap-2">
+              <button type="button" disabled={busy !== null} className="rounded-lg bg-primary px-3 py-1.5 text-primary-foreground disabled:opacity-50" onClick={() => void confirmRestore()}>{t('setup.sync.confirm_restore')}</button>
+              <button type="button" disabled={busy !== null} className="rounded-lg border border-border px-3 py-1.5 disabled:opacity-50" onClick={() => setPendingRestore(null)}>{t('common.cancel')}</button>
+            </div>
+          </section>
+        )}
+        {restoreNotice}
       </section>
 
       <div className="flex items-center justify-between border-t border-border/60 pt-3">

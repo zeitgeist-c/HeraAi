@@ -46,4 +46,24 @@ describe('context selection', () => {
       urls: ['https://old.example'],
     })
   })
+
+  it('uses only the sources shown for this request and leaves saved context available', () => {
+    const oldImage = { id: 'old-image' }
+    const newImage = { id: 'new-image' }
+    const previousAttachments = [oldImage]
+    const previousUrls = ['https://old.example']
+    const input = {
+      text: 'önceki görsel ve önceki linki karşılaştır',
+      draftAttachments: [newImage, oldImage],
+      previousAttachments,
+      previousUrls,
+      includePreviousWeb: true,
+      explicitUrls: ['https://new.example'],
+      excludedAttachmentIds: [oldImage.id],
+      excludedUrls: previousUrls,
+    }
+    expect(selectRequestContext(input)).toEqual({ attachments: [newImage], urls: ['https://new.example'] })
+    expect(selectRequestContext({ ...input, excludedAttachmentIds: [], excludedUrls: [] }))
+      .toEqual({ attachments: [oldImage, newImage], urls: ['https://old.example', 'https://new.example'] })
+  })
 })

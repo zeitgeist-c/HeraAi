@@ -7,6 +7,18 @@
       "sync": "Cloud"
     },
     "sync": {
+      "backup_prepared": "Die verschlüsselte Sicherung wurde vorbereitet.",
+      "last_backup_prepared": "Zuletzt vorbereitete Sicherung",
+      "pending_device": "Ausstehende Vorgänge auf diesem Gerät",
+      "status_offline": "Nicht verbunden",
+      "backup_scope": "Verschlüsselte Sicherungen enthalten Chats, Einstellungen, Statistiken und API-Schlüssel. Die Metadaten der Anhänge werden gesichert. Die Dateiinhalte bleiben auf diesem Gerät.",
+      "backup_preview": "Sicherungsvorschau",
+      "backup_counts": "Chats: {{sessions}} · Schlüsselgruppen: {{apiKeyPools}} · Einstellungen: {{settings}}",
+      "backup_replace_notice": "Beim Wiederherstellen werden die Chats auf diesem Gerät durch die Chats aus der Sicherung ersetzt.",
+      "confirm_restore": "Diese Sicherung wiederherstellen",
+      "restore_local_complete": "Die Sicherung wurde auf diesem Gerät wiederhergestellt.",
+      "restore_cloud_complete": "Die Cloud-Synchronisierung ist abgeschlossen.",
+      "restore_cloud_pending": "Die Cloud-Synchronisierung steht noch aus. Du kannst die Synchronisierung erneut versuchen, ohne die Sicherung erneut wiederherzustellen.",
       "title": "Über Ihr Google-Konto teilen",
       "description": "Synchronisieren Sie Einstellungen, Chats, Statistiken und verschlüsselte API-Schlüssel zwischen Browsern im selben Google-Konto. Dateianhänge bleiben auf dem Gerät.",
       "sign_in": "Mit Google anmelden",
@@ -136,6 +148,8 @@
       "save_failed": "Einstellungen konnten nicht gespeichert werden: Der Browserspeicher ist möglicherweise voll."
     },
     "keys": {
+      "cooldown_remaining": "Wartezeit: {{seconds}} s",
+      "cooldown_remaining_min": "Wartezeit: {{minutes}} Min.",
       "title": "API-Schlüssel",
       "gemini_section": "Gemini API-Schlüssel",
       "openrouter_section": "OpenRouter API-Schlüssel",
@@ -209,6 +223,53 @@
     }
   },
   "chat": {
+    "composer_context": {
+      "page": "Zu dieser Seite fragen",
+      "remove_page": "Seitenkontext entfernen",
+      "selection_truncated": "Nur der Anfang dieser Auswahl wird gesendet.",
+      "explain": "Erklären",
+      "summarize": "Zusammenfassen",
+      "translate": "Übersetzen",
+      "question": "Frage stellen",
+      "context": "Anfragekontext",
+      "omit": "{{item}} aus dieser Anfrage entfernen",
+      "history": "Chatverlauf einbeziehen",
+      "clear_command": "Vorbereiteten Befehl entfernen",
+      "restore_omitted": "Ausgeschlossene Inhalte wieder hinzufügen",
+      "default_prompt": "Hilf mir, den ausgewählten Text zu verstehen.",
+      "explain_prompt": "Erkläre den ausgewählten Inhalt.",
+      "summarize_prompt": "Fasse den ausgewählten Inhalt zusammen.",
+      "translate_prompt": "Übersetze den ausgewählten Inhalt in die aktuelle Sprache der Benutzeroberfläche.",
+      "selection_label": "Ausgewählter Text",
+      "reference_instruction": "Verwende die folgenden Textauswahlen als zitierte Quellen."
+    },
+    "quick_commands": {
+      "title": "Schnellbefehle",
+      "incompatible": "Füge zuerst eine passende Eingabe hinzu.",
+      "edit": "Bearbeiten",
+      "up": "Nach oben verschieben",
+      "down": "Nach unten verschieben",
+      "delete": "Löschen",
+      "name": "Befehlsname",
+      "prompt": "Anweisung für den Befehl",
+      "inputs": "Unterstützte Eingaben",
+      "text": "Text",
+      "image": "Bild",
+      "file": "Datei",
+      "save_changes": "Änderungen speichern",
+      "add": "Befehl hinzufügen",
+      "write_error": "Der Befehl konnte nicht gespeichert werden.",
+      "quick_command_invalid": "Gib einen Namen, eine Anweisung und mindestens einen Eingabetyp an.",
+      "quick_command_missing": "Dieser Befehl ist nicht mehr vorhanden.",
+      "quick_command_limit": "Die Befehlsliste ist voll."
+    },
+    "branch": {
+      "open": "Neuen Zweig öffnen",
+      "source": "Originalchat öffnen",
+      "title": "{{title}} — Zweig",
+      "error": "Der Chat-Zweig konnte nicht erstellt werden."
+    },
+    "voice_live": "LIVE",
     "placeholder": "Fragen Sie HeraAi alles...",
     "ai_disclaimer": "KI kann Fehler machen.\nBitte prüfen Sie wichtige Informationen.",
     "attachment": "Anhang",
@@ -363,6 +424,8 @@
       "nemotron_3_super": "Nemotron 3 Super"
     },
     "sources_label": "Quellen",
+    "source_reference": "Quelle {{number}}",
+    "source_excerpt": "Auszug aus dem abgerufenen Text",
     "status": {
       "thinking": "Denkt nach...",
       "selecting_model": "Denkt nach... Modell wird ausgewählt",

@@ -5,6 +5,32 @@ import manifest from '../../manifest.json';
 
 export const CHANGELOG = Object.freeze([
 {
+  version: '1.12.12',
+  date: '2026-12-13',
+  changes: {
+    tr: [
+      'Bu sayfada sor: seçili metni veya sayfayı yan paneldeki taslağa alıp eylem seçerek gönder',
+      'İstek bağlamı: eklenti ve bağlantıları gönderimden önce gözden geçir; tek öğeyi veya sohbet geçmişini çıkar',
+      'Yanıt içinde kaynaklar: araştırma numaralarını ve alıntıları cevabın yanında aç',
+      'Sohbetten yeni dal aç: mesajdan bağımsız sohbet başlat, kaynak sohbete geri dön',
+      'Özel hızlı komutlar: metin, görsel veya dosya için yeniden kullanılabilir istemler kaydet',
+      'Eşitleme ve yedek durumu: son başarılı eşitleme, bu cihazda bekleyen işlemler ve yedek hazırlık zamanı; geri yüklemeden önce yedek önizlemesi',
+      'Paket kapıları sıkılaştırıldı: kaynak, derleme ve paket kimliği/sürümü artık birlikte denetleniyor',
+      'Mevcut düzeltmeler: eşitleme ve sohbet yenilemelerinde eski sürüm üzerine yazma giderildi; eski bulut eşleşmesi sorunları düzeltildi',
+    ],
+    en: [
+      'Ask about this page: bring selected text or the current page to the side panel composer and send it with a chosen action',
+      'Request context: review attachments and URLs before sending; omit an item or chat history for one request',
+      'Inline sources: open research citations and excerpts next to the claim',
+      'Chat branches: start an independent conversation from a message and return to the original',
+      'Quick commands: save reusable prompts for text, images, or files',
+      'Sync and backup status: last successful sync, pending operations on this device, and backup preparation time; preview a backup before restoring',
+      'Packaging gates tightened: source, build, and package identity/version are now checked together',
+      'Existing fixes: stale overwrite on sync and chat refresh removed; older cloud-match issues corrected',
+    ],
+  },
+},
+{
   version: '1.12.11',
   date: '2026-12-09',
   changes: {

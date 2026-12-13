@@ -65,6 +65,14 @@ describe('public URL parsing', () => {
     expect(isUrlOnlyText('https://example.com/article', urls)).toBe(true)
     expect(isUrlOnlyText('Summarize https://example.com/article', urls)).toBe(false)
   })
+
+  it('recognizes normalized Markdown links with fragments and default ports', () => {
+    const text = '[Read](https://example.com:443/article#part), https://example.com/next#more'
+    expect(isUrlOnlyText(text, extractPublicUrls(text))).toBe(true)
+    expect(isUrlOnlyText(`Compare ${text}`, extractPublicUrls(text))).toBe(false)
+    expect(isUrlOnlyText('https://example.com/article/', ['https://example.com/article'])).toBe(false)
+    expect(isUrlOnlyText('…', ['https://example.com/article'])).toBe(false)
+  })
 })
 
 describe('needsWebSearch', () => {

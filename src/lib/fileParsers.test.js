@@ -33,6 +33,15 @@ describe('attachment parsing', () => {
     expect(result.modelText).not.toContain('alert')
   })
 
+  it('keeps HTML in reading order and preserves table cells and preformatted text', async () => {
+    const result = await processAttachmentFile(new File([
+      'Before <strong>table</strong>.<table><tr><td><p>A</p></td><td></td><td>C</td></tr></table>',
+      '<pre>start\n  indented</pre>After',
+    ], 'page.html', { type: 'text/html' }))
+    expect(result.modelText).toMatch(/Before table\.\s+A \| {2}\| C\s+start\n {2}indented\s+After/)
+    expect(result.modelText.match(/\bA\b/g)).toEqual(['A'])
+  })
+
   it('accepts a valid image signature and rejects a spoofed one', async () => {
     await expect(processAttachmentFile(new File([pngBytes()], 'scan.png', { type: 'image/png' })))
       .resolves.toMatchObject({ kind: 'image', mimeType: 'image/png' })

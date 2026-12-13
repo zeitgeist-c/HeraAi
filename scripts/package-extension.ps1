@@ -14,12 +14,11 @@ $version = [string]$manifest.version
 if ($version -notmatch '^\d+\.\d+\.\d+(?:\.\d+)?$') {
   throw "Invalid extension version in ${manifestPath}: $version"
 }
-# Package gate (AUD-HERAAI-002): source package/manifest, build manifest,
-# ZIP name and tag must agree. Catch drift before packaging.
+# Catch source/build identity and version drift before naming the ZIP.
 $pkgVersion = (Get-Content -LiteralPath (Join-Path $repoRoot 'package.json') -Raw | ConvertFrom-Json).version
-$srcManifest = (Get-Content -LiteralPath (Join-Path $repoRoot 'manifest.json') -Raw | ConvertFrom-Json).version
-if ($version -ne $pkgVersion -or $version -ne $srcManifest) {
-  throw "Version mismatch: dist=$version package=$pkgVersion src-manifest=$srcManifest"
+$sourceManifest = Get-Content -LiteralPath (Join-Path $repoRoot 'manifest.json') -Raw | ConvertFrom-Json
+if ($version -ne $pkgVersion -or $version -ne $sourceManifest.version -or $manifest.name -cne $sourceManifest.name -or $sourceManifest.name -cne 'HeraAi') {
+  throw 'Package, source manifest and built manifest disagree on the HeraAi identity or version. Rebuild before packaging.'
 }
 
 $zipPath = Join-Path $releaseDir "HeraAi-$version.zip"

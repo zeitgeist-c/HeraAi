@@ -37,8 +37,6 @@ export const RESTORE_POINT_DAYS = 7
 /** Recovery kit file name. */
 export const RECOVERY_KIT_FILENAME = 'heraai-recovery-kit.txt'
 
-const GUN_MS = 24 * 60 * 60 * 1000
-
 function sayi(deger) {
   const n = Number(deger)
   return Number.isFinite(n) ? n : null
@@ -61,12 +59,12 @@ export function planRestorePoints({ now = Date.now(), days = RESTORE_POINT_DAYS 
   const ham = Number(days)
   const adet = Number.isFinite(ham) ? Math.max(1, Math.trunc(ham)) : RESTORE_POINT_DAYS
   const anahtarlar = []
-  const gorulen = new Set()
+  const today = new Date(now)
+  today.setHours(12, 0, 0, 0)
   for (let i = 0; i < adet; i += 1) {
-    const anahtar = dateKeyFor(now - i * GUN_MS)
-    if (gorulen.has(anahtar)) continue
-    gorulen.add(anahtar)
-    anahtarlar.push({ dateKey: anahtar, dayOffset: i })
+    const day = new Date(today)
+    day.setDate(today.getDate() - i)
+    anahtarlar.push({ dateKey: dateKeyFor(day), dayOffset: i })
   }
   return anahtarlar
 }
@@ -107,53 +105,22 @@ export function compressionAvailable() {
   return typeof globalThis.CompressionStream === 'function'
 }
 
+async function transformBytes(bytes, transform) {
+  const source = new Response(bytes).body
+  const output = new Response(source.pipeThrough(transform))
+  return new Uint8Array(await output.arrayBuffer())
+}
+
 /** gzip-compresses the bytes; returns the raw bytes when unsupported. */
 export async function compressBytes(bytes) {
   if (!compressionAvailable()) return { bytes, compressed: false }
-  const akis = new globalThis.CompressionStream('gzip')
-  const yazici = akis.writable.getWriter()
-  yazici.write(bytes)
-  yazici.close()
-  const parcalar = []
-  const okuyucu = akis.readable.getReader()
-  for (;;) {
-    const { done, value } = await okuyucu.read()
-    if (done) break
-    parcalar.push(value)
-  }
-  let toplam = 0
-  for (const parca of parcalar) toplam += parca.length
-  const sonuc = new Uint8Array(toplam)
-  let konum = 0
-  for (const parca of parcalar) {
-    sonuc.set(parca, konum)
-    konum += parca.length
-  }
-  return { bytes: sonuc, compressed: true }
+  const compressed = await transformBytes(bytes, new globalThis.CompressionStream('gzip'))
+  return { bytes: compressed, compressed: true }
 }
 
 /** Decompresses gzip-compressed bytes. */
-export async function decompressBytes(bytes) {
-  const akis = new globalThis.DecompressionStream('gzip')
-  const yazici = akis.writable.getWriter()
-  yazici.write(bytes)
-  yazici.close()
-  const parcalar = []
-  const okuyucu = akis.readable.getReader()
-  for (;;) {
-    const { done, value } = await okuyucu.read()
-    if (done) break
-    parcalar.push(value)
-  }
-  let toplam = 0
-  for (const parca of parcalar) toplam += parca.length
-  const sonuc = new Uint8Array(toplam)
-  let konum = 0
-  for (const parca of parcalar) {
-    sonuc.set(parca, konum)
-    konum += parca.length
-  }
-  return sonuc
+export function decompressBytes(bytes) {
+  return transformBytes(bytes, new globalThis.DecompressionStream('gzip'))
 }
 
 function encoder() {

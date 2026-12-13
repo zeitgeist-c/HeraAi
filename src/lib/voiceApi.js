@@ -47,11 +47,12 @@ function classifyError(error) {
   if (error instanceof VoiceApiError && typeof error.code === 'string') return error.code
   const status = errorStatus(error)
   const text = String(error?.message || error?.error?.message || '').toLowerCase()
-  if (status === 429 || text.includes('rate limit')) return 'rate_limited'
   if (text.includes('quota') || text.includes('resource_exhausted')) return 'quota_exceeded'
+  if (status === 429 || text.includes('rate limit')) return 'rate_limited'
   if (status === 401 || text.includes('api_key_invalid')) return 'api_key_invalid'
   if (status === 403 || text.includes('permission_denied')) return 'permission_denied'
   if (status === 404 || text.includes('not found')) return 'model_unavailable'
+  if (status === 408 || status === 504) return 'timeout'
   if (status >= 500) return 'service_unavailable'
   if (status === 400) return 'invalid_request'
   if (error instanceof TypeError || text.includes('fetch') || text.includes('network')) return 'network_error'

@@ -46,7 +46,7 @@ function providerErrorCode(status, message = '') {
   if (status === 403 || normalized.includes('permission')) return 'permission_denied'
   if (status === 404 || normalized.includes('model') && normalized.includes('not found')) return 'model_unavailable'
   if (status === 429 || normalized.includes('rate limit') || normalized.includes('too many requests')) return 'rate_limited'
-  if (normalized.includes('quota') || normalized.includes('usage limit') || normalized.includes('insufficient')) return 'quota_exceeded'
+  if (status === 402 || normalized.includes('quota') || normalized.includes('usage limit') || normalized.includes('insufficient')) return 'quota_exceeded'
   if (status === 408 || status === 504 || normalized.includes('timeout')) return 'timeout'
   if (status === 400 || status === 422) return 'invalid_request'
   if (status >= 500) return 'service_unavailable'
@@ -129,23 +129,6 @@ function readStreamChunk(reader, signal, abort) {
   })
 }
 
-function normalizedMessages(messages) {
-  const normalized = []
-  for (const message of messages || []) {
-    if (!message || !['user', 'model'].includes(message.role)) continue
-    const content = typeof message.content === 'string' ? message.content.trim() : ''
-    const transientEmpty = message.role === 'model'
-      && ['thinking', 'streaming', 'cancelled_empty'].includes(message.status)
-      && !content
-    if (transientEmpty || (message.role === 'model' && message.status === 'error' && !content)) continue
-    const attachments = Array.isArray(message.attachments) ? message.attachments : []
-    if (!content && attachments.length === 0) continue
-    if (message.role === 'model' && normalized.length === 0) continue
-    normalized.push({ ...message, content, attachments })
-  }
-  return normalized
-}
-
 function attachmentText(attachment) {
   if (typeof attachment?.modelText !== 'string' || !attachment.modelText.trim()) return ''
   const name = String(attachment.name || 'attachment')
@@ -174,16 +157,20 @@ function toExternalChatRole(role) {
 function toOpenRouterMessages(messages, systemInstruction, fallbackImage = null) {
   const result = []
   if (systemInstruction?.trim()) result.push({ role: 'system', content: systemInstruction.trim() })
-  const normalized = normalizedMessages(messages)
-
-  normalized.forEach((message, index) => {
-    const attachments = [...message.attachments]
-    if (index === normalized.length - 1 && fallbackImage && !attachments.some(item => item?.mimeType?.startsWith('image/'))) {
+  const conversation = Array.isArray(messages) ? messages : []
+  const lastUserIndex = conversation.findLastIndex(message => message?.role === 'user')
+  let hasUserContent = false
+  for (const [index, message] of conversation.entries()) {
+    if (!message || !['user', 'model'].includes(message.role)) continue
+    if (message.role === 'model' && !hasUserContent) continue
+    const attachments = Array.isArray(message.attachments) ? [...message.attachments] : []
+    if (index === lastUserIndex && fallbackImage && !attachments.some(item => item?.mimeType?.startsWith('image/') && item.data)) {
       attachments.push({ name: 'image.png', mimeType: 'image/png', data: fallbackImage })
     }
     assertNoPdf(attachments)
     const parts = []
-    if (message.content) parts.push({ type: 'text', text: message.content })
+    const content = typeof message.content === 'string' ? message.content.trim() : ''
+    if (content) parts.push({ type: 'text', text: content })
     for (const attachment of attachments) {
       const text = attachmentText(attachment)
       if (text) parts.push({ type: 'text', text })
@@ -194,11 +181,13 @@ function toOpenRouterMessages(messages, systemInstruction, fallbackImage = null)
         })
       }
     }
+    if (parts.length === 0) continue
+    if (message.role === 'user') hasUserContent = true
     result.push({
       role: toExternalChatRole(message.role),
       content: parts.length === 1 && parts[0].type === 'text' ? parts[0].text : parts,
     })
-  })
+  }
   return result
 }
 
@@ -232,8 +221,7 @@ async function* streamOpenRouterRequest(messages, options, key, signal, fallback
     let buffer = ''
     let resolvedModel = null
 
-    const consumeEvent = function* (rawEvent) {
-      const payload = parseSseEvent(rawEvent)
+    const consumeEvent = function* (payload) {
       if (!payload || payload === '[DONE]') return
       let data
       try {
@@ -261,11 +249,16 @@ async function* streamOpenRouterRequest(messages, options, key, signal, fallback
       buffer += decoder.decode(value, { stream: true })
       const events = buffer.split(/\r?\n\r?\n/)
       buffer = events.pop() || ''
-      for (const rawEvent of events) yield* consumeEvent(rawEvent)
+      for (const rawEvent of events) {
+        const payload = parseSseEvent(rawEvent)
+        if (payload === '[DONE]') return
+        yield* consumeEvent(payload)
+      }
     }
     buffer += decoder.decode()
-    if (buffer.trim()) yield* consumeEvent(buffer)
+    if (buffer.trim()) yield* consumeEvent(parseSseEvent(buffer))
   } finally {
+    request.abort()
     request.cleanup()
   }
 }

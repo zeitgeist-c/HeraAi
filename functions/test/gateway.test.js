@@ -10,12 +10,30 @@ function setup() {
   const data = new Map([['cloudConfig/public', { enabled: true }]])
   const doc = path => ({ path, id: path.split('/').at(-1) })
   const snapshot = ref => ({ ref, id: ref.id, exists: data.has(ref.path), data: () => data.get(ref.path) })
+  const collection = path => {
+    const query = {
+      ordered: false,
+      size: Infinity,
+      after: '',
+      orderBy() { query.ordered = true; return query },
+      limit(size) { query.size = size; return query },
+      startAfter(id) { query.after = id; return query },
+      read() {
+        const paths = [...data.keys()].filter(key => key.startsWith(`${path}/`) && !key.slice(path.length + 1).includes('/'))
+        if (query.ordered) paths.sort()
+        const docs = paths.map(doc).filter(ref => ref.id > query.after).slice(0, query.size).map(snapshot)
+        return { docs, size: docs.length }
+      },
+    }
+    return query
+  }
   let chain = Promise.resolve()
-  const db = { doc, runTransaction: fn => {
+  const db = { doc, collection, runTransaction: fn => {
     const task = chain.then(async () => {
       const writes = []
       const tx = {
-        get: async ref => snapshot(ref), getAll: async (...refs) => refs.map(snapshot),
+        get: async ref => ref.read ? ref.read() : snapshot(ref),
+        getAll: async (...refs) => refs.map(snapshot),
         set: (ref, value) => writes.push(() => data.set(ref.path, value)),
         delete: ref => writes.push(() => data.delete(ref.path)),
       }
@@ -84,4 +102,44 @@ test('idempotent entity retry does not overwrite a newer remote version', async 
   assert.deepEqual((await call('user', 'pushEntities', args)).result.applied, ['entity'])
   assert.deepEqual((await call('user', 'pushEntities', args)).result.applied, [])
   assert.equal(data.get('users/user/entities/entity').ciphertext, 'encrypted')
+})
+
+test('only removes obsolete chat chunks and preserves current and pending revisions', async () => {
+  const { call, data } = setup()
+  const path = 'users/user/entities/entity'
+  const retryRevision = `20-0-device_${'a'.repeat(32)}`
+  data.set(path, { chunkRevision: '20-0-device', entityVersion: { wallTimeMs: 20, logicalCounter: 0, deviceId: 'device' } })
+  for (const revision of ['10-0-device', '20-0-device', retryRevision, '30-0-peer']) {
+    data.set(`${path}/chunks/${revision}-000000`, { revision, index: 0 })
+  }
+  for (const revision of ['20-0-device', '30-0-peer']) {
+    const retry = await call('user', 'deleteEntityChunksRevision', { opaqueEntityId: 'entity', revision })
+    assert.equal(retry.result.deleted, 0)
+  }
+  const cleanup = await call('user', 'deleteStaleEntityChunks', { opaqueEntityId: 'entity', keepRevision: '20-0-device' })
+  assert.equal(cleanup.result.deleted, 2)
+  assert.equal(data.has(`${path}/chunks/10-0-device-000000`), false)
+  assert.equal(data.has(`${path}/chunks/20-0-device-000000`), true)
+  assert.equal(data.has(`${path}/chunks/${retryRevision}-000000`), false)
+  assert.equal(data.has(`${path}/chunks/30-0-peer-000000`), true)
+})
+
+test('allows a recovery envelope update while preserving existing account metadata', async () => {
+  const { call, data } = setup()
+  const previous = { schemaVersion: 1, recoveryEnvelope: { ciphertext: 'old' }, createdAt: 123 }
+  await call('user', 'setAccountRoot', { value: previous })
+  const updated = { recoveryEnvelope: { ciphertext: 'new' }, keyRotationIndex: 1 }
+  await call('user', 'setAccountRoot', { value: updated })
+  assert.deepEqual(data.get('users/user/account/root'), { ...previous, ...updated })
+})
+
+test('a failed first-device quota check leaves neither setup document behind', async () => {
+  const { call, data } = setup()
+  data.set('cloudAccounts/user', { storageBytes: USER_LIMITS.storageBytes, devices: 0 })
+  await assert.rejects(call('user', 'createAccountWithDevice', {
+    account: { schemaVersion: 1, recoveryEnvelope: { nonce: 'n', ciphertext: 'code' } },
+    device: { deviceId: 'first', deviceMasterKeyEnvelope: { nonce: 'n', ciphertext: 'key' } },
+  }), /account_capacity_exceeded/)
+  assert.equal(data.has('users/user/account/root'), false)
+  assert.equal(data.has('users/user/devices/first'), false)
 })

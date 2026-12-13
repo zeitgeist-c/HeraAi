@@ -22,6 +22,8 @@ export function selectRequestContext({
   explicitUrls = [],
   previousUrls = [],
   includePreviousWeb = false,
+  excludedAttachmentIds = [],
+  excludedUrls = [],
 }) {
   const attachments = requestsPreviousImage(text)
     ? [...previousAttachments, ...draftAttachments]
@@ -30,5 +32,9 @@ export function selectRequestContext({
     ? Array.from(new Set([...previousUrls, ...explicitUrls].filter(Boolean)))
     : [...explicitUrls]
 
-  return { attachments, urls }
+  return {
+    attachments: [...new Map(attachments.filter(Boolean).map(attachment => [attachment.id || attachment, attachment])).values()]
+      .filter(attachment => !excludedAttachmentIds.includes(attachment.id)),
+    urls: urls.filter(url => !excludedUrls.includes(url)),
+  }
 }

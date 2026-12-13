@@ -13,30 +13,31 @@ function resolveInlineSrc(attachment) {
  * is read from IndexedDB and an object URL is produced.
  */
 export function useAttachmentSrc(attachment) {
-  const [state, setState] = useState({ url: null, missing: false })
+  const [state, setState] = useState(null)
   const inlineSrc = resolveInlineSrc(attachment)
+  const attachmentId = inlineSrc ? null : attachment?.id
   useEffect(() => {
-    if (inlineSrc || !attachment?.id) return undefined
+    if (!attachmentId) return undefined
     let cancelled = false
     let url = null
-    void getAttachment(attachment.id)
+    void getAttachment(attachmentId)
       .then((record) => {
         if (cancelled) return
         if (!record?.blob) {
-          setState({ url: null, missing: true })
+          setState({ attachmentId, url: null, missing: true })
           return
         }
         url = URL.createObjectURL(record.blob)
-        if (!cancelled) setState({ url, missing: false })
-        else URL.revokeObjectURL(url)
+        setState({ attachmentId, url, missing: false })
       })
       .catch(() => {
-        if (!cancelled) setState({ url: null, missing: true })
+        if (!cancelled) setState({ attachmentId, url: null, missing: true })
       })
     return () => {
       cancelled = true
       if (url) URL.revokeObjectURL(url)
     }
-  }, [inlineSrc, attachment?.id])
-  return { src: inlineSrc || state.url, missing: !inlineSrc && state.missing }
+  }, [attachmentId])
+  const current = attachmentId && state?.attachmentId === attachmentId ? state : null
+  return { src: inlineSrc || current?.url || null, missing: current?.missing === true }
 }

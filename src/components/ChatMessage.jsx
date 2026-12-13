@@ -1,12 +1,14 @@
-import { memo, useEffect, useId, useRef, useState } from 'react'
-import { Bot, Check, ChevronDown, Copy, FileText, Globe, Image as ImageIcon, Pencil, RefreshCw } from 'lucide-react'
+import { Children, createContext, isValidElement, memo, useContext, useEffect, useId, useRef, useState } from 'react'
+import { Bot, Check, ChevronDown, Copy, FileText, GitBranch, Globe, Image as ImageIcon, Pencil, RefreshCw } from 'lucide-react'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
-import rehypeSanitize from 'rehype-sanitize'
+import rehypeSanitize, { defaultSchema } from 'rehype-sanitize'
 import { useTranslation } from 'react-i18next'
 import { notifyError, notifySuccess } from '../lib/notify'
 
 import { getMessageDisplayContent } from '../lib/messageDisplay'
+import { normalizeResearchSources, remarkResearchCitations } from '../lib/researchSources'
+import { canBranchFromMessage } from '../lib/chatBranch'
 import ResponseDuration from './ResponseDuration'
 import { GalleryLightbox } from './ImageLightbox'
 
@@ -24,9 +26,86 @@ async function copyText(text, { onSuccess, successMessage, errorMessage }) {
   }
 }
 
-function CodeBlock({ className, children, ...props }) {
+function MarkdownCode({ children }) {
+  return (
+    <code className="rounded-md bg-secondary px-1.5 py-0.5 font-mono text-[0.86em] text-primary">
+      {children}
+    </code>
+  )
+}
+
+function MarkdownPre({ children }) {
+  const [child] = Children.toArray(children)
+  if (!isValidElement(child) || child.type !== MarkdownCode) return <pre>{children}</pre>
+  return <CodeBlock className={child.props.className}>{child.props.children}</CodeBlock>
+}
+
+const ResearchSourcesContext = createContext([])
+const RESEARCH_MARKDOWN_SCHEMA = {
+  ...defaultSchema,
+  attributes: { ...defaultSchema.attributes, span: [...(defaultSchema.attributes.span || []), 'dataCitationIndex'] },
+}
+
+function MarkdownCitation({ children, 'data-citation-index': index }) {
+  const sources = useContext(ResearchSourcesContext)
+  const source = sources.find(item => item.index === Number(index))
+  if (!source) return <span>{children}</span>
+  return <ResearchCitation source={source}>{children}</ResearchCitation>
+}
+
+function ResearchCitation({ source, children }) {
   const { t } = useTranslation()
-  const match = /language-(\w+)/.exec(className || '')
+  const [open, setOpen] = useState(false)
+  const cardId = useId()
+  const trigger = useRef(null)
+  const sourceLink = useRef(null)
+  const label = t('chat.source_reference', { number: source.index })
+
+  useEffect(() => {
+    if (open) sourceLink.current?.focus()
+  }, [open])
+
+  const close = () => {
+    setOpen(false)
+    trigger.current?.focus()
+  }
+
+  return (
+    <span onKeyDown={event => {
+      if (!open || event.key !== 'Escape') return
+      event.stopPropagation()
+      close()
+    }}>
+      <button
+        type="button"
+        ref={trigger}
+        aria-label={label}
+        aria-expanded={open}
+        aria-controls={open ? cardId : undefined}
+        className="inline-flex rounded border border-primary/20 bg-primary/10 px-1 text-xs font-semibold text-primary hover:bg-primary/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        onClick={() => open ? close() : setOpen(true)}
+      >{children}</button>
+      {open && (
+        <span id={cardId} role="region" aria-label={label} className="my-1.5 block rounded-xl border border-border/80 bg-card px-3 py-2.5 text-xs leading-relaxed">
+          <span className="block font-semibold text-foreground">{source.title}</span>
+          <a ref={sourceLink} href={source.url} target="_blank" rel="noreferrer" className="mt-0.5 block break-all text-primary">{source.url}</a>
+          {source.excerpt && (
+            <span className="mt-2 block rounded-lg bg-secondary/55 px-2 py-1.5">
+              <span className="block font-medium text-muted-foreground">{t('chat.source_excerpt')}</span>
+              <span className="mt-0.5 block whitespace-pre-wrap break-words text-foreground">{source.excerpt}</span>
+            </span>
+          )}
+        </span>
+      )}
+    </span>
+  )
+}
+
+const MARKDOWN_COMPONENTS = { code: MarkdownCode, pre: MarkdownPre, span: MarkdownCitation }
+
+function CodeBlock({ className, children }) {
+  const { t } = useTranslation()
+  const language = /(?:^|\s)language-([^\s]+)/.exec(className || '')?.[1]
   const codeString = String(children).replace(/\n$/, '')
   const [codeCopied, setCodeCopied] = useState(false)
 
@@ -41,24 +120,18 @@ function CodeBlock({ className, children, ...props }) {
     })
   }
 
-  if (!match) {
-    return (
-      <code className="rounded-md bg-secondary px-1.5 py-0.5 font-mono text-[0.86em] text-primary" {...props}>
-        {children}
-      </code>
-    )
-  }
-
   return (
     <div className="my-3 max-w-full overflow-hidden rounded-xl border border-border/90 bg-[hsl(var(--surface-soft))] shadow-sm">
       <div className="flex min-h-9 items-center justify-between border-b border-border/80 bg-secondary/55 px-3">
-        <span className="font-mono text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
-          {match[1]}
-        </span>
+        {language && (
+          <span className="font-mono text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+            {language}
+          </span>
+        )}
         <button
           type="button"
           onClick={handleCopyCode}
-          className="hera-action-button -mr-1"
+          className="hera-action-button -mr-1 ml-auto"
           aria-label={t('chat.tooltips.copy_code')}
         >
           {codeCopied ? <Check className="h-3.5 w-3.5 text-emerald-500" /> : <Copy className="h-3.5 w-3.5" />}
@@ -66,7 +139,7 @@ function CodeBlock({ className, children, ...props }) {
         </button>
       </div>
       <pre className="m-0 max-w-full overflow-x-auto bg-transparent p-3 text-[12px] leading-relaxed">
-        <code className={className} {...props}>{children}</code>
+        <code className={className}>{children}</code>
       </pre>
     </div>
   )
@@ -76,10 +149,12 @@ const ChatMessage = ({
   message,
   onEdit,
   onRetry,
+  onBranch,
   retryModels = [],
   modelLabels = {},
   currentModel,
   retryDisabled = false,
+  branchDisabled = false,
   showSources = false,
   searchMatch = false,
   searchCurrent = false,
@@ -107,7 +182,7 @@ const ChatMessage = ({
   const retryMenuId = useId()
   const retryMenuRef = useRef(null)
   const retryTriggerRef = useRef(null)
-  const sources = Array.isArray(message.sources) ? message.sources : []
+  const sources = normalizeResearchSources(message.sources)
   const messageAttachments = Array.isArray(message.attachments) ? message.attachments : []
   const displayedAttachments = Array.isArray(message.displayAttachmentIds)
     ? messageAttachments.filter(attachment => message.displayAttachmentIds.includes(attachment?.id))
@@ -238,6 +313,19 @@ const ChatMessage = ({
     setRetryMenuOpen(false)
     onRetry?.(message, model)
   }
+
+  const branchAction = onBranch && !concealMeta && canBranchFromMessage(message) && (
+    <button
+      type="button"
+      disabled={branchDisabled}
+      onClick={() => onBranch(message)}
+      title={t('chat.branch.open')}
+      aria-label={t('chat.branch.open')}
+      className="hera-icon-button h-7 w-7 disabled:opacity-45"
+    >
+      <GitBranch className="h-3.5 w-3.5" aria-hidden="true" />
+    </button>
+  )
 
   const renderRetryButton = () => (
     <button
@@ -428,7 +516,7 @@ const ChatMessage = ({
             </div>
           )}
 
-          {(visibleContent || displayedAttachments.length > 0 || displayedWebUrls.length > 0) && (
+          {(visibleContent || displayedAttachments.length > 0 || displayedWebUrls.length > 0 || branchAction) && (
             <div className="relative mt-1.5 flex flex-col items-end gap-1.5">
               <div className="flex justify-end gap-0.5">
                 {visibleContent && (
@@ -453,6 +541,7 @@ const ChatMessage = ({
                     <Pencil className="h-3.5 w-3.5" />
                   </button>
                 )}
+                {branchAction}
               </div>
             </div>
           )}
@@ -491,24 +580,15 @@ const ChatMessage = ({
           {isPending ? (
             <div className="whitespace-pre-wrap">{contentText}</div>
           ) : (
-            <ReactMarkdown
-              remarkPlugins={[remarkGfm]}
-              rehypePlugins={[rehypeSanitize]}
-              components={{
-                code({ inline, className, children, ...props }) {
-                  if (!inline && className) {
-                    return <CodeBlock className={className} {...props}>{children}</CodeBlock>
-                  }
-                  return (
-                    <code className="rounded-md bg-secondary px-1.5 py-0.5 font-mono text-[0.86em] text-primary" {...props}>
-                      {children}
-                    </code>
-                  )
-                },
-              }}
-            >
-              {contentText}
-            </ReactMarkdown>
+            <ResearchSourcesContext.Provider value={sources}>
+              <ReactMarkdown
+                remarkPlugins={showSources ? [remarkGfm, [remarkResearchCitations, sources]] : [remarkGfm]}
+                rehypePlugins={[[rehypeSanitize, RESEARCH_MARKDOWN_SCHEMA]]}
+                components={MARKDOWN_COMPONENTS}
+              >
+                {contentText}
+              </ReactMarkdown>
+            </ResearchSourcesContext.Provider>
           )}
         </div>
       )}
@@ -535,10 +615,10 @@ const ChatMessage = ({
                 rel="noreferrer"
                 className="flex min-w-0 max-w-full items-center gap-2 rounded-lg border border-border/80 bg-card/70 px-2 py-1.5 text-[11px] text-foreground no-underline transition-colors hover:border-primary/25 hover:bg-secondary"
               >
-                <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-primary/10 text-[9px] font-semibold text-primary">
-                  {source.index}
-                </span>
-                <span className="max-w-[240px] truncate">{source.title || source.url}</span>
+                {source.index && (
+                  <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-primary/10 text-[9px] font-semibold text-primary">{source.index}</span>
+                )}
+                <span className="max-w-[240px] truncate">{source.title}</span>
               </a>
             ))}
           </div>
@@ -561,6 +641,7 @@ const ChatMessage = ({
               {copied ? <Check className="h-3.5 w-3.5 text-emerald-500" /> : <Copy className="h-3.5 w-3.5" />}
             </button>
             {!concealMeta && renderRetryButton()}
+            {branchAction}
             {(usedModelLabel || message.startedAt != null) && (
               <span aria-hidden="true" className="mx-1 h-4 w-px shrink-0 bg-border/70" />
             )}
@@ -610,6 +691,7 @@ function areMessagesEqual(prevProps, nextProps) {
     prevMessage.startedAt === nextMessage.startedAt &&
     prevMessage.completedAt === nextMessage.completedAt &&
     prevMessage.status === nextMessage.status &&
+    prevMessage.errorCode === nextMessage.errorCode &&
     prevMessage.sources === nextMessage.sources &&
     prevMessage.attachments === nextMessage.attachments &&
     prevMessage.displayAttachmentIds === nextMessage.displayAttachmentIds &&
@@ -617,11 +699,13 @@ function areMessagesEqual(prevProps, nextProps) {
     prevMessage.displayWebUrls === nextMessage.displayWebUrls &&
     prevProps.currentModel === nextProps.currentModel &&
     prevProps.retryDisabled === nextProps.retryDisabled &&
+    prevProps.branchDisabled === nextProps.branchDisabled &&
     prevProps.showSources === nextProps.showSources &&
     prevProps.retryModels === nextProps.retryModels &&
     prevProps.modelLabels === nextProps.modelLabels &&
     prevProps.onEdit === nextProps.onEdit &&
     prevProps.onRetry === nextProps.onRetry &&
+    prevProps.onBranch === nextProps.onBranch &&
     prevProps.concealMeta === nextProps.concealMeta &&
     prevProps.searchMatch === nextProps.searchMatch &&
     prevProps.searchCurrent === nextProps.searchCurrent

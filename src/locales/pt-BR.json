@@ -7,6 +7,18 @@
       "sync": "Nuvem"
     },
     "sync": {
+      "backup_prepared": "Backup criptografado preparado.",
+      "last_backup_prepared": "Último backup preparado",
+      "pending_device": "Operações pendentes neste dispositivo",
+      "status_offline": "Sem conexão",
+      "backup_scope": "Backups criptografados contêm conversas, configurações, estatísticas e chaves de API. Os metadados dos anexos estão incluídos. O conteúdo dos arquivos permanece neste dispositivo.",
+      "backup_preview": "Prévia do backup",
+      "backup_counts": "Conversas: {{sessions}} · Grupos de chaves: {{apiKeyPools}} · Configurações: {{settings}}",
+      "backup_replace_notice": "A restauração substitui as conversas neste dispositivo pelas conversas do backup.",
+      "confirm_restore": "Restaurar este backup",
+      "restore_local_complete": "O backup foi restaurado neste dispositivo.",
+      "restore_cloud_complete": "A sincronização com a nuvem foi concluída.",
+      "restore_cloud_pending": "A sincronização com a nuvem está pendente. Você pode tentar sincronizar novamente sem restaurar o backup outra vez.",
       "title": "Compartilhe pela sua conta do Google",
       "description": "Sincronize configurações, conversas, estatísticas e chaves de API criptografadas entre navegadores da mesma conta do Google. Os anexos permanecem no dispositivo.",
       "sign_in": "Entrar com o Google",
@@ -136,6 +148,8 @@
       "save_failed": "Não foi possível salvar as configurações: o armazenamento do navegador pode estar cheio."
     },
     "keys": {
+      "cooldown_remaining": "Espera: {{seconds}} s",
+      "cooldown_remaining_min": "Espera: {{minutes}} min",
       "title": "Chaves de API",
       "gemini_section": "Chaves de API do Gemini",
       "openrouter_section": "Chaves de API do OpenRouter",
@@ -209,6 +223,53 @@
     }
   },
   "chat": {
+    "composer_context": {
+      "page": "Perguntar sobre esta página",
+      "remove_page": "Remover o contexto da página",
+      "selection_truncated": "Apenas o início da seleção será enviado.",
+      "explain": "Explicar",
+      "summarize": "Resumir",
+      "translate": "Traduzir",
+      "question": "Fazer uma pergunta",
+      "context": "Contexto da solicitação",
+      "omit": "Omitir {{item}} desta solicitação",
+      "history": "Incluir o histórico da conversa",
+      "clear_command": "Remover o comando preparado",
+      "restore_omitted": "Incluir novamente os itens omitidos",
+      "default_prompt": "Ajude-me a entender o texto selecionado.",
+      "explain_prompt": "Explique o conteúdo selecionado.",
+      "summarize_prompt": "Resuma o conteúdo selecionado.",
+      "translate_prompt": "Traduza o conteúdo selecionado para o idioma atual da interface.",
+      "selection_label": "Texto selecionado",
+      "reference_instruction": "Use as seleções abaixo como citações de referência."
+    },
+    "quick_commands": {
+      "title": "Comandos rápidos",
+      "incompatible": "Adicione primeiro uma entrada compatível.",
+      "edit": "Editar",
+      "up": "Mover para cima",
+      "down": "Mover para baixo",
+      "delete": "Excluir",
+      "name": "Nome do comando",
+      "prompt": "Instrução do comando",
+      "inputs": "Entradas compatíveis",
+      "text": "Texto",
+      "image": "Imagem",
+      "file": "Arquivo",
+      "save_changes": "Salvar alterações",
+      "add": "Adicionar comando",
+      "write_error": "Não foi possível salvar o comando.",
+      "quick_command_invalid": "Informe um nome, uma instrução e pelo menos um tipo de entrada.",
+      "quick_command_missing": "Este comando não existe mais.",
+      "quick_command_limit": "A lista de comandos está cheia."
+    },
+    "branch": {
+      "open": "Abrir uma nova ramificação",
+      "source": "Abrir a conversa original",
+      "title": "{{title}} — ramificação",
+      "error": "Não foi possível criar a ramificação da conversa."
+    },
+    "voice_live": "AO VIVO",
     "placeholder": "Pergunte qualquer coisa ao HeraAi...",
     "ai_disclaimer": "A IA pode cometer erros.\nVerifique as informações importantes.",
     "attachment": "Anexo",
@@ -363,6 +424,8 @@
       "nemotron_3_super": "Nemotron 3 Super"
     },
     "sources_label": "Fontes",
+    "source_reference": "Fonte {{number}}",
+    "source_excerpt": "Trecho do texto recuperado",
     "status": {
       "thinking": "Pensando...",
       "selecting_model": "Pensando... Selecionando um modelo",

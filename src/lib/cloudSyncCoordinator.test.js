@@ -1,12 +1,19 @@
 import { beforeAll, describe, expect, it, vi } from 'vitest'
 
 const user = { uid: 'user-1', email: 'user@example.com' }
+let currentUser = user
+const accountKey = (key, uid = user.uid) => `syncAccount:${uid}:${key}`
 const cloud = {
   account: null,
   devices: new Map(),
 }
 
 const transport = {
+  createAccountWithDevice: vi.fn(async (_uid, account, device) => {
+    if (cloud.account) throw new Error('sync_account_exists')
+    cloud.account = account
+    cloud.devices.set(device.deviceId, device)
+  }),
   getAccountRoot: vi.fn(async () => cloud.account),
   setAccountRoot: vi.fn(async (_uid, value) => {
     cloud.account = { ...(cloud.account || {}), ...value }
@@ -21,8 +28,8 @@ const transport = {
 }
 
 vi.mock('./authService', () => ({
-  getCurrentAuthUser: () => user,
-  waitForCurrentAuthUser: async () => user,
+  getCurrentAuthUser: () => currentUser,
+  waitForCurrentAuthUser: async () => currentUser,
 }))
 
 vi.mock('./firestoreTransport', () => ({
@@ -34,6 +41,7 @@ import {
   exportEncryptedBackup,
   getAutoSyncSettings,
   getCloudSyncStatus,
+  importEncryptedBackup,
   initializeCloudSync,
   installCloudSyncListeners,
   cloudSyncWakeReason,
@@ -42,6 +50,7 @@ import {
   mapCloudSyncError,
   nextPacificQuotaReset,
   pacificDayKey,
+  previewEncryptedBackup,
   regenerateCloudRecoveryCode,
   renameCloudSyncDevice,
   runCloudSync,
@@ -83,8 +92,13 @@ beforeAll(() => {
 
 describe('cloud recovery code regeneration', () => {
   it('creates a new code on a linked device and invalidates the previous code', async () => {
+    transport.pullEntities.mockRejectedValueOnce(new Error('sync_precondition_failed'))
     const initial = await initializeCloudSync()
     const previousEnvelope = cloud.account.recoveryEnvelope
+    expect(transport.createAccountWithDevice).toHaveBeenCalledWith(user.uid, cloud.account, expect.objectContaining({
+      deviceMasterKeyEnvelope: expect.any(Object),
+    }))
+    expect(transport.setAccountRoot).not.toHaveBeenCalled()
     await expect(openMasterSecretFromRecovery(previousEnvelope, initial.recoveryCode)).resolves.toBeTruthy()
 
     const replacement = await regenerateCloudRecoveryCode()
@@ -148,7 +162,7 @@ describe('cloud sync error policy', () => {
   })
 
   it('Firestore kotasi doluyken Google oturumunu basarili tutar ve yerel engel kaydeder', async () => {
-    delete storage.syncBlockedUntil
+    delete storage[accountKey('syncBlockedUntil')]
     transport.getAccountRoot.mockRejectedValueOnce(
       Object.assign(new Error('Quota exceeded.'), { code: 'resource-exhausted' }),
     )
@@ -161,11 +175,11 @@ describe('cloud sync error policy', () => {
     expect(status.lastErrorCode).toBe('quota_exceeded')
     expect(status.state).toBe('quota_exceeded')
     expect(status.blockedUntil).toBeGreaterThan(Date.now())
-    expect(storage.syncBlockedUntil).toBe(status.blockedUntil)
+    expect(storage[accountKey('syncBlockedUntil')]).toBe(status.blockedUntil)
   })
 
   it('cihaz baglantisi okunurken kota dolarsa kurtarma ekrani yerine kota durumunu gosterir', async () => {
-    delete storage.syncBlockedUntil
+    delete storage[accountKey('syncBlockedUntil')]
     transport.getAccountRoot.mockResolvedValueOnce(cloud.account)
     transport.getDevice.mockRejectedValueOnce(
       Object.assign(new Error('Quota exceeded.'), { code: 'resource-exhausted' }),
@@ -187,7 +201,7 @@ describe('cihaz kapatma ve ad verme', () => {
     cloud.account = null
     cloud.devices.clear()
     delete storage.syncDeviceId
-    delete storage.syncBlockedUntil
+    delete storage[accountKey('syncBlockedUntil')]
     delete storage.syncPaused
     await initializeCloudSync()
     // getRuntime() modül düzeyinde önbellekli; cihaz kimliği depodan değil kayıttan okunur.
@@ -237,7 +251,7 @@ describe('cihaz kapatma ve ad verme', () => {
   })
 
   it('atlanan esitleme turunu basarili saymaz ve bekleyen anahtar isaretlerini korur', async () => {
-    storage.syncLastSuccessAt = 111
+    storage[accountKey('syncLastSuccessAt')] = 111
     storage.syncKeyTombstones = { 'anahtar-1': 5000 }
     Object.defineProperty(globalThis.navigator, 'onLine', { value: false, configurable: true })
 
@@ -245,7 +259,7 @@ describe('cihaz kapatma ve ad verme', () => {
       const result = await runCloudSync()
 
       expect(result?.skipped).toBe('offline')
-      expect(storage.syncLastSuccessAt).toBe(111)
+      expect(storage[accountKey('syncLastSuccessAt')]).toBe(111)
       expect(storage.syncKeyTombstones).toEqual({ 'anahtar-1': 5000 })
     } finally {
       Object.defineProperty(globalThis.navigator, 'onLine', { value: true, configurable: true })
@@ -461,8 +475,8 @@ describe('eşitlemede aynı anahtarın iki cihazda ayrı kimliklerle eklenmesi',
     cloud.account = null
     cloud.devices.clear()
     storage.syncLease = 0
-    delete storage.syncLastError
-    delete storage.syncLastErrorDetail
+    delete storage[accountKey('syncLastError')]
+    delete storage[accountKey('syncLastErrorDetail')]
     const { recoveryCode } = await initializeCloudSync()
 
     // Bu cihazda anahtar zaten var; başka bir cihaz aynı anahtarı ayrı bir
@@ -500,8 +514,8 @@ describe('eşitlemede aynı anahtarın iki cihazda ayrı kimliklerle eklenmesi',
     const sonuc = await runCloudSync()
 
     expect(sonuc?.skipped).toBeUndefined()
-    expect(storage.syncLastError).toBeNull()
-    expect(storage.syncLastErrorDetail).toBeNull()
+    expect(storage[accountKey('syncLastError')]).toBeNull()
+    expect(storage[accountKey('syncLastErrorDetail')]).toBeNull()
 
     // Kasa tek kayda indi, anahtar korunuyor ve buluttaki kimlik yerelde oluşmadı.
     const liste = await vault.listKeys('gemini')
@@ -514,5 +528,73 @@ describe('eşitlemede aynı anahtarın iki cihazda ayrı kimliklerle eklenmesi',
       .flatMap(([arg]) => arg.documents || [])
       .map(item => item.document)
     expect(gonderilenler.some(item => item.entityType === 'api_key' && item.deleted !== true)).toBe(true)
+  })
+})
+
+describe('encrypted backup restore', () => {
+  it('reports a completed local restore and retries queued changes after a cloud upload fails', async () => {
+    cloud.account = null
+    cloud.devices.clear()
+    storage.sessions = []
+    delete storage[accountKey('syncBlockedUntil')]
+    await initializeCloudSync()
+
+    storage.sessions = [{ id: 'restored-chat', title: 'Saved conversation', messages: [] }]
+    const serializedFile = JSON.stringify(await exportEncryptedBackup())
+    const backup = JSON.parse(serializedFile)
+    expect(serializedFile).not.toContain('Saved conversation')
+    expect((await getCloudSyncStatus()).lastBackupPreparedAt).toBeGreaterThanOrEqual(backup.createdAt)
+    storage.sessions = [{ id: 'other-chat', title: 'Local conversation', messages: [] }]
+    transport.pushEntities.mockRejectedValueOnce(new Error('unavailable'))
+
+    const summary = await previewEncryptedBackup(backup)
+    expect(summary).toMatchObject({ accountUid: user.uid, counts: { sessions: 1 }, replacesSessions: true })
+    expect(storage.sessions.map(session => session.id)).toEqual(['other-chat'])
+    await expect(importEncryptedBackup(backup, summary.accountUid)).resolves.toMatchObject({
+      counts: { sessions: 1 }, localRestored: true, sync: { state: 'pending', reason: 'offline' },
+    })
+    expect(storage.sessions.map(session => session.id)).toEqual(['restored-chat'])
+    expect(storage[accountKey('syncLastError')]).toBe('offline')
+
+    transport.pushEntities.mockClear()
+    await runCloudSync()
+    expect(transport.pushEntities.mock.calls.flatMap(([request]) => request.documents))
+      .toEqual(expect.arrayContaining([expect.objectContaining({ document: expect.objectContaining({ entityType: 'session' }) })]))
+    expect(storage[accountKey('syncLastError')]).toBeNull()
+  })
+
+  it('rejects a corrupt or stale account confirmation before replacing any chats', async () => {
+    const backup = await exportEncryptedBackup()
+    const before = storage.sessions
+    const corrupt = { ...backup, ciphertext: 'invalid' }
+    await expect(previewEncryptedBackup(corrupt)).rejects.toThrow('backup_invalid')
+    await expect(importEncryptedBackup(corrupt, user.uid)).rejects.toThrow('backup_invalid')
+    await expect(importEncryptedBackup(backup, 'different-account')).rejects.toThrow('sync_signed_out')
+    expect(storage.sessions).toBe(before)
+  })
+
+  it('does not carry sync times, backup times or quota errors into another account', async () => {
+    const before = await getCloudSyncStatus()
+    expect(before.lastSyncAt).toBeGreaterThan(0)
+    expect(before.lastBackupPreparedAt).toBeGreaterThan(0)
+    storage[accountKey('syncBlockedUntil')] = Date.now() + 100_000
+    storage[accountKey('syncLastError')] = 'quota_exceeded'
+    storage.syncLastSuccessAt = Date.now()
+    storage.syncBlockedUntil = Date.now() + 100_000
+    currentUser = { uid: 'other-user', email: 'other@example.com' }
+    transport.getAccountRoot.mockResolvedValueOnce(null)
+    try {
+      const status = await getCloudSyncStatus()
+      expect(status).toMatchObject({
+        user: currentUser, accountExists: false, lastSyncAt: null, lastBackupPreparedAt: null,
+        lastErrorCode: null, blockedUntil: null, pendingScope: 'device',
+      })
+    } finally {
+      currentUser = user
+      delete storage[accountKey('syncBlockedUntil')]
+      delete storage[accountKey('syncLastError')]
+      delete storage.syncLastSuccessAt
+      delete storage.syncBlockedUntil
+    }
   })
 })

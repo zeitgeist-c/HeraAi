@@ -7,6 +7,18 @@
       "sync": "Cloud"
     },
     "sync": {
+      "backup_prepared": "Versleutelde back-up voorbereid.",
+      "last_backup_prepared": "Laatst voorbereide back-up",
+      "pending_device": "Openstaande bewerkingen op dit apparaat",
+      "status_offline": "Geen verbinding",
+      "backup_scope": "Versleutelde back-ups bevatten chats, instellingen, statistieken en API-sleutels. Metagegevens van bijlagen zijn inbegrepen. De bestandsinhoud blijft op dit apparaat.",
+      "backup_preview": "Voorbeeld van de back-up",
+      "backup_counts": "Chats: {{sessions}} · Sleutelgroepen: {{apiKeyPools}} · Instellingen: {{settings}}",
+      "backup_replace_notice": "Bij het terugzetten worden de chats op dit apparaat vervangen door de chats uit de back-up.",
+      "confirm_restore": "Deze back-up terugzetten",
+      "restore_local_complete": "De back-up is teruggezet op dit apparaat.",
+      "restore_cloud_complete": "Cloudsynchronisatie voltooid.",
+      "restore_cloud_pending": "Cloudsynchronisatie is nog niet uitgevoerd. Je kunt opnieuw synchroniseren zonder de back-up opnieuw terug te zetten.",
       "title": "Delen via je Google-account",
       "description": "Synchroniseer instellingen, chats, statistieken en versleutelde API-sleutels tussen browsers met hetzelfde Google-account. Bestandsbijlagen blijven op het apparaat.",
       "sign_in": "Inloggen met Google",
@@ -136,6 +148,8 @@
       "save_failed": "Instellingen konden niet worden opgeslagen: de browseropslag is mogelijk vol."
     },
     "keys": {
+      "cooldown_remaining": "Wachttijd: {{seconds}} s",
+      "cooldown_remaining_min": "Wachttijd: {{minutes}} min",
       "title": "API-sleutels",
       "gemini_section": "Gemini API-sleutels",
       "openrouter_section": "OpenRouter API-sleutels",
@@ -209,6 +223,53 @@
     }
   },
   "chat": {
+    "composer_context": {
+      "page": "Over deze pagina vragen",
+      "remove_page": "Paginacontext verwijderen",
+      "selection_truncated": "Alleen het begin van de selectie wordt verzonden.",
+      "explain": "Uitleggen",
+      "summarize": "Samenvatten",
+      "translate": "Vertalen",
+      "question": "Een vraag stellen",
+      "context": "Context van het verzoek",
+      "omit": "{{item}} weglaten uit dit verzoek",
+      "history": "Chatgeschiedenis meenemen",
+      "clear_command": "Voorbereide opdracht verwijderen",
+      "restore_omitted": "Weggelaten items weer toevoegen",
+      "default_prompt": "Help me de geselecteerde tekst te begrijpen.",
+      "explain_prompt": "Leg de geselecteerde inhoud uit.",
+      "summarize_prompt": "Vat de geselecteerde inhoud samen.",
+      "translate_prompt": "Vertaal de geselecteerde inhoud naar de huidige interfacetaal.",
+      "selection_label": "Geselecteerde tekst",
+      "reference_instruction": "Gebruik de onderstaande selecties als geciteerd bronmateriaal."
+    },
+    "quick_commands": {
+      "title": "Snelle opdrachten",
+      "incompatible": "Voeg eerst ondersteunde invoer toe.",
+      "edit": "Bewerken",
+      "up": "Omhoog verplaatsen",
+      "down": "Omlaag verplaatsen",
+      "delete": "Verwijderen",
+      "name": "Naam van de opdracht",
+      "prompt": "Instructie voor de opdracht",
+      "inputs": "Ondersteunde invoer",
+      "text": "Tekst",
+      "image": "Afbeelding",
+      "file": "Bestand",
+      "save_changes": "Wijzigingen opslaan",
+      "add": "Opdracht toevoegen",
+      "write_error": "De opdracht kon niet worden opgeslagen.",
+      "quick_command_invalid": "Voer een naam en een instructie in en kies minstens één invoertype.",
+      "quick_command_missing": "Deze opdracht bestaat niet meer.",
+      "quick_command_limit": "De opdrachtenlijst is vol."
+    },
+    "branch": {
+      "open": "Nieuwe vertakking openen",
+      "source": "Oorspronkelijke chat openen",
+      "title": "{{title}} — vertakking",
+      "error": "De chatvertakking kon niet worden gemaakt."
+    },
+    "voice_live": "LIVE",
     "placeholder": "Vraag HeraAi alles...",
     "ai_disclaimer": "AI kan fouten maken.\nControleer belangrijke informatie.",
     "attachment": "Bijlage",
@@ -363,6 +424,8 @@
       "nemotron_3_super": "Nemotron 3 Super"
     },
     "sources_label": "Bronnen",
+    "source_reference": "Bron {{number}}",
+    "source_excerpt": "Fragment uit de opgehaalde tekst",
     "status": {
       "thinking": "Nadenken...",
       "selecting_model": "Nadenken... Een model selecteren",

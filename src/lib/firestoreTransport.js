@@ -13,12 +13,24 @@ import {
   serverTimestamp,
   setDoc,
   startAfter,
+  where,
   writeBatch,
 } from 'firebase/firestore/lite'
 
 import { getFirebaseFirestore } from './firebaseClient'
 import { cloudPaths, compareEntityVersions } from './syncModel'
 import { CLOUD_GATEWAY_URL, createCloudGatewayTransport } from './cloudGatewayTransport'
+
+function isObsoleteRevision(revision, entity) {
+  if (!entity?.entityVersion || revision === entity.chunkRevision) return false
+  const match = /^(\d+)-(\d+)-(.+)$/.exec(revision)
+  if (!match) return false
+  const [, wallTime, counter, revisionOwner] = match
+  const wallTimeMs = Number(wallTime), logicalCounter = Number(counter)
+  if (!Number.isSafeInteger(wallTimeMs) || !Number.isSafeInteger(logicalCounter)) return false
+  const deviceId = revisionOwner.replace(/_[0-9a-f]{32}$/, '')
+  return compareEntityVersions({ wallTimeMs, logicalCounter, deviceId }, entity.entityVersion) <= 0
+}
 
 function timestampMillis(value) {
   if (typeof value?.toMillis === 'function') return value.toMillis()
@@ -67,6 +79,16 @@ export function createFirestoreTransport({ db = getFirebaseFirestore() } = {}) {
   }
 
   return {
+    async createAccountWithDevice(uid, account, device) {
+      await runTransaction(db, async transaction => {
+        const accountRef = doc(db, cloudPaths.accountRoot(uid))
+        const current = await transaction.get(accountRef)
+        if (current.exists()) throw new Error('sync_account_exists')
+        transaction.set(accountRef, account)
+        transaction.set(doc(db, cloudPaths.device(uid, device.deviceId)), device)
+      })
+    },
+
     async getAccountRoot(uid) {
       const snapshot = await getDoc(doc(db, cloudPaths.accountRoot(uid)))
       return snapshot.exists() ? snapshot.data() : null
@@ -91,9 +113,11 @@ export function createFirestoreTransport({ db = getFirebaseFirestore() } = {}) {
     },
 
     async setEntityChunks(uid, opaqueEntityId, revision, chunks) {
-      for (let offset = 0; offset < chunks.length; offset += 400) {
+      // Chunk documents are large. Stay below the transaction byte limit as
+      // well as the maximum number of writes.
+      for (let offset = 0; offset < chunks.length; offset += 10) {
         const batch = writeBatch(db)
-        for (const chunk of chunks.slice(offset, offset + 400)) {
+        for (const chunk of chunks.slice(offset, offset + 10)) {
           const chunkId = `${revision}-${String(chunk.index).padStart(6, '0')}`
           batch.set(doc(db, cloudPaths.entityChunk(uid, opaqueEntityId, chunkId)), {
             ...chunk,
@@ -109,34 +133,40 @@ export function createFirestoreTransport({ db = getFirebaseFirestore() } = {}) {
     },
 
     async getEntityChunks(uid, opaqueEntityId, revision) {
-      const snapshots = await getDocs(collection(db, `users/${uid}/entities/${opaqueEntityId}/chunks`))
+      const snapshots = await getDocs(query(
+        collection(db, `users/${uid}/entities/${opaqueEntityId}/chunks`),
+        where('revision', '==', revision),
+      ))
       return snapshots.docs
         .map(snapshot => snapshot.data())
-        .filter(chunk => chunk.revision === revision)
         .sort((a, b) => Number(a.index) - Number(b.index))
     },
 
     async deleteStaleEntityChunks(uid, opaqueEntityId, keepRevision = null) {
-      let revision = keepRevision
-      if (!revision) {
-        // When no revision was given, keep the document's current revision: deleting
-        // another device's partial version would corrupt the document.
-        const snapshot = await getDoc(doc(db, cloudPaths.entity(uid, opaqueEntityId)))
-        revision = snapshot.exists() ? snapshot.data()?.chunkRevision || null : null
-      }
+      const parent = await getDoc(doc(db, cloudPaths.entity(uid, opaqueEntityId)))
+      if (!parent.exists()) return 0
+      const entity = parent.data()
       const snapshots = await getDocs(collection(db, `users/${uid}/entities/${opaqueEntityId}/chunks`))
       const stale = snapshots.docs
-        .filter(snapshot => !revision || snapshot.data()?.revision !== revision)
+        .filter(snapshot => {
+          const revision = snapshot.data().revision
+          return revision !== keepRevision && isObsoleteRevision(revision, entity)
+        })
         .map(snapshot => snapshot.ref)
       await deleteRefs(stale)
       return stale.length
     },
 
     async deleteEntityChunksRevision(uid, opaqueEntityId, revision) {
-      const snapshots = await getDocs(collection(db, `users/${uid}/entities/${opaqueEntityId}/chunks`))
-      const matching = snapshots.docs
-        .filter(snapshot => snapshot.data()?.revision === revision)
-        .map(snapshot => snapshot.ref)
+      const parent = await getDoc(doc(db, cloudPaths.entity(uid, opaqueEntityId)))
+      // A retry may encounter the same manifest already committed by the
+      // previous attempt. Keep it and any newer uploads intact.
+      if (!parent.exists() || !isObsoleteRevision(revision, parent.data())) return 0
+      const snapshots = await getDocs(query(
+        collection(db, `users/${uid}/entities/${opaqueEntityId}/chunks`),
+        where('revision', '==', revision),
+      ))
+      const matching = snapshots.docs.map(snapshot => snapshot.ref)
       await deleteRefs(matching)
       return matching.length
     },

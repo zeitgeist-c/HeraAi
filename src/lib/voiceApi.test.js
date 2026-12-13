@@ -133,8 +133,10 @@ describe('voice API', () => {
 
   it('does not reach for the tertiary model after a quota failure', async () => {
     mocks.generateContent.mockRejectedValue(Object.assign(new Error('429 quota exhausted'), { status: 429 }))
-    await expect(transcribeAudio({ wavBase64: 'UklGRg==', keys: [{ id: 'g1', key: 'secret' }] }))
-      .rejects.toMatchObject({ name: 'VoiceApiError', code: 'rate_limited' })
+    const onKeyStatus = vi.fn()
+    await expect(transcribeAudio({ wavBase64: 'UklGRg==', keys: [{ id: 'g1', key: 'secret' }], onKeyStatus }))
+      .rejects.toMatchObject({ name: 'VoiceApiError', code: 'quota_exceeded' })
+    expect(onKeyStatus).toHaveBeenCalledWith({ keyId: 'g1', status: 'quota_exceeded' })
     expect(mocks.generateContent).toHaveBeenCalledTimes(2)
     expect(mocks.generateContent.mock.calls.map(call => call[0].model)).toEqual([
       DICTATION_PRIMARY_MODEL,

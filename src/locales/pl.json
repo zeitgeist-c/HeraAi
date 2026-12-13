@@ -7,6 +7,18 @@
       "sync": "Chmura"
     },
     "sync": {
+      "backup_prepared": "Przygotowano zaszyfrowaną kopię zapasową.",
+      "last_backup_prepared": "Ostatnia przygotowana kopia zapasowa",
+      "pending_device": "Oczekujące operacje na tym urządzeniu",
+      "status_offline": "Brak połączenia",
+      "backup_scope": "Zaszyfrowane kopie zapasowe zawierają rozmowy, ustawienia, statystyki i klucze API. Uwzględniają metadane załączników. Zawartość plików pozostaje na tym urządzeniu.",
+      "backup_preview": "Podgląd kopii zapasowej",
+      "backup_counts": "Rozmowy: {{sessions}} · Grupy kluczy: {{apiKeyPools}} · Ustawienia: {{settings}}",
+      "backup_replace_notice": "Przywrócenie kopii zapasowej zastąpi rozmowy na tym urządzeniu rozmowami z kopii.",
+      "confirm_restore": "Przywróć tę kopię zapasową",
+      "restore_local_complete": "Przywrócono kopię zapasową na tym urządzeniu.",
+      "restore_cloud_complete": "Synchronizacja z chmurą została zakończona.",
+      "restore_cloud_pending": "Synchronizacja z chmurą oczekuje. Możesz ponowić synchronizację bez ponownego przywracania kopii zapasowej.",
       "title": "Udostępniaj przez konto Google",
       "description": "Synchronizuj ustawienia, czaty, statystyki i zaszyfrowane klucze API między przeglądarkami na tym samym koncie Google. Załączniki plików pozostają na urządzeniu.",
       "sign_in": "Zaloguj się przez Google",
@@ -136,6 +148,8 @@
       "save_failed": "Nie udało się zapisać ustawień: pamięć przeglądarki może być pełna."
     },
     "keys": {
+      "cooldown_remaining": "Czas oczekiwania: {{seconds}} s",
+      "cooldown_remaining_min": "Czas oczekiwania: {{minutes}} min",
       "title": "Klucze API",
       "gemini_section": "Klucze API Gemini",
       "openrouter_section": "Klucze API OpenRouter",
@@ -209,6 +223,53 @@
     }
   },
   "chat": {
+    "composer_context": {
+      "page": "Zapytaj o tę stronę",
+      "remove_page": "Usuń kontekst strony",
+      "selection_truncated": "Zostanie wysłany tylko początek zaznaczenia.",
+      "explain": "Wyjaśnij",
+      "summarize": "Podsumuj",
+      "translate": "Przetłumacz",
+      "question": "Zadaj pytanie",
+      "context": "Kontekst zapytania",
+      "omit": "Pomiń „{{item}}” w tym zapytaniu",
+      "history": "Dołącz historię rozmowy",
+      "clear_command": "Usuń przygotowane polecenie",
+      "restore_omitted": "Przywróć pominięte elementy",
+      "default_prompt": "Pomóż mi zrozumieć zaznaczony tekst.",
+      "explain_prompt": "Wyjaśnij zaznaczoną treść.",
+      "summarize_prompt": "Podsumuj zaznaczoną treść.",
+      "translate_prompt": "Przetłumacz zaznaczoną treść na bieżący język interfejsu.",
+      "selection_label": "Zaznaczony tekst",
+      "reference_instruction": "Potraktuj poniższe zaznaczenia jako cytowany materiał źródłowy."
+    },
+    "quick_commands": {
+      "title": "Szybkie polecenia",
+      "incompatible": "Najpierw dodaj obsługiwane dane wejściowe.",
+      "edit": "Edytuj",
+      "up": "Przenieś w górę",
+      "down": "Przenieś w dół",
+      "delete": "Usuń",
+      "name": "Nazwa polecenia",
+      "prompt": "Treść polecenia",
+      "inputs": "Obsługiwane dane wejściowe",
+      "text": "Tekst",
+      "image": "Obraz",
+      "file": "Plik",
+      "save_changes": "Zapisz zmiany",
+      "add": "Dodaj polecenie",
+      "write_error": "Nie udało się zapisać polecenia.",
+      "quick_command_invalid": "Podaj nazwę i treść polecenia oraz wybierz co najmniej jeden typ danych.",
+      "quick_command_missing": "To polecenie już nie istnieje.",
+      "quick_command_limit": "Lista poleceń jest pełna."
+    },
+    "branch": {
+      "open": "Otwórz nową gałąź",
+      "source": "Otwórz pierwotną rozmowę",
+      "title": "{{title}} — gałąź",
+      "error": "Nie udało się utworzyć gałęzi rozmowy."
+    },
+    "voice_live": "NA ŻYWO",
     "placeholder": "Zapytaj HeraAi o cokolwiek...",
     "ai_disclaimer": "AI może popełniać błędy.\nSprawdź ważne informacje.",
     "attachment": "Załącznik",
@@ -363,6 +424,8 @@
       "nemotron_3_super": "Nemotron 3 Super"
     },
     "sources_label": "Źródła",
+    "source_reference": "Źródło {{number}}",
+    "source_excerpt": "Fragment pobranego tekstu",
     "status": {
       "thinking": "Myślę...",
       "selecting_model": "Myślę... Wybieranie modelu",

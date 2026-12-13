@@ -9,7 +9,7 @@ const LIVE_FINISH_GRACE_MS = 1500
 
 export function supportsLiveDictation() {
   const AudioContextClass = globalThis.AudioContext || globalThis.webkitAudioContext
-  return Boolean(AudioContextClass) && Boolean(navigator?.mediaDevices?.getUserMedia)
+  return Boolean(AudioContextClass) && Boolean(globalThis.navigator?.mediaDevices?.getUserMedia)
 }
 
 export function floatTo16BitPCM(samples) {
@@ -62,7 +62,7 @@ function workletUrl() {
   if (typeof chrome !== 'undefined' && chrome?.runtime?.getURL) {
     return chrome.runtime.getURL('pcmCaptureProcessor.js')
   }
-  return new URL('./pcmCaptureProcessor.js', import.meta.url)
+  return new URL('/pcmCaptureProcessor.js', globalThis.location.href)
 }
 
 // Default browser audio stack: mic -> 16 kHz PCM Float32 chunks. Falls back to
@@ -71,30 +71,34 @@ export async function defaultAudioStack(stream, onPcm) {
   const AudioContextClass = globalThis.AudioContext || globalThis.webkitAudioContext
   if (!AudioContextClass) throw new Error('audio_context_unavailable')
   const context = new AudioContextClass({ sampleRate: LIVE_SAMPLE_RATE })
-  const source = context.createMediaStreamSource(stream)
+  let source
   let node
   let detach = () => undefined
-  if (context.audioWorklet) {
-    await context.audioWorklet.addModule(workletUrl())
-    node = new AudioWorkletNode(context, 'hera-pcm-capture')
-    node.port.onmessage = event => onPcm(event.data)
-    detach = () => { node.port.onmessage = null }
-  } else {
-    node = context.createScriptProcessor(4096, 1, 1)
-    node.onaudioprocess = event => onPcm(event.inputBuffer.getChannelData(0).slice(0))
-    detach = () => { node.onaudioprocess = null }
+  const stop = async () => {
+    try { detach() } catch { /* ignored */ }
+    try { source?.disconnect() } catch { /* ignored */ }
+    try { node?.disconnect() } catch { /* ignored */ }
+    try { await context.close() } catch { /* ignored */ }
   }
-  source.connect(node)
-  // The node emits silence; connecting keeps the graph alive in every browser.
-  node.connect(context.destination)
-  return {
-    sampleRate: context.sampleRate || LIVE_SAMPLE_RATE,
-    stop: async () => {
-      try { detach() } catch { /* ignored */ }
-      try { source.disconnect() } catch { /* ignored */ }
-      try { node.disconnect() } catch { /* ignored */ }
-      try { await context.close() } catch { /* ignored */ }
-    },
+  try {
+    source = context.createMediaStreamSource(stream)
+    if (context.audioWorklet && typeof globalThis.AudioWorkletNode === 'function') {
+      await context.audioWorklet.addModule(workletUrl())
+      node = new globalThis.AudioWorkletNode(context, 'hera-pcm-capture')
+      node.port.onmessage = event => onPcm(event.data)
+      detach = () => { node.port.onmessage = null }
+    } else {
+      node = context.createScriptProcessor(4096, 1, 1)
+      node.onaudioprocess = event => onPcm(event.inputBuffer.getChannelData(0).slice(0))
+      detach = () => { node.onaudioprocess = null }
+    }
+    source.connect(node)
+    // The node emits silence; connecting keeps the graph alive in every browser.
+    node.connect(context.destination)
+    return { sampleRate: context.sampleRate || LIVE_SAMPLE_RATE, stop }
+  } catch (error) {
+    await stop()
+    throw error
   }
 }
 
@@ -162,7 +166,7 @@ export class LiveTranscriber {
   }
 
   sendPcm(chunk) {
-    if (!this.session || !chunk?.length) return
+    if (this.settled || !this.session || !chunk?.length) return
     try {
       const pcm16 = floatTo16BitPCM(chunk)
       this.session.sendRealtimeInput({
@@ -182,6 +186,7 @@ export class LiveTranscriber {
     try {
       this.session?.sendRealtimeInput?.({ audioStreamEnd: true })
     } catch { /* ignored */ }
+    await this.stopAudio()
     if (graceMs > 0) await new Promise(resolve => setTimeout(resolve, graceMs))
     await this.dispose()
   }
@@ -196,6 +201,10 @@ export class LiveTranscriber {
     const session = this.session
     this.session = null
     try { session?.close?.() } catch { /* ignored */ }
+    await this.stopAudio()
+  }
+
+  async stopAudio() {
     const audio = this.audio
     this.audio = null
     try { await audio?.stop?.() } catch { /* ignored */ }

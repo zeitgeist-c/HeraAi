@@ -151,16 +151,20 @@ export function removePublicUrlFromText(text, targetUrl) {
 }
 
 export function isUrlOnlyText(text, urls) {
-  let remainder = String(text || '')
-  for (const url of urls || []) {
-    const variants = [url, url.endsWith('/') ? url.slice(0, -1) : url]
-    for (const variant of variants) {
-      const escaped = variant.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-      remainder = remainder.replace(new RegExp(escaped, 'gi'), '')
+  const input = String(text || '')
+  const knownUrls = new Set(urls || [])
+  let endOfPreviousUrl = 0
+  const separator = /^[\s,;:.!?()[\]{}<>-]*$/
+  for (const { candidate, start, end } of collectUrlCandidates(input)) {
+    if (!separator.test(input.slice(endOfPreviousUrl, start))) return false
+    try {
+      if (!knownUrls.has(normalizePublicUrl(candidate))) return false
+    } catch {
+      return false
     }
+    endOfPreviousUrl = end
   }
-  remainder = remainder.replace(/\[[^\]]*\]\(\s*\)/g, '').replace(/[\s,;:.!?()[\]{}<>-]+/g, '')
-  return remainder.length === 0
+  return endOfPreviousUrl > 0 && separator.test(input.slice(endOfPreviousUrl))
 }
 
 const AUTO_WEB_SEARCH_PHRASES = Object.freeze([

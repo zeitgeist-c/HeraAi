@@ -156,7 +156,7 @@ function ilerlemeVarMi(mevcut, yeni) {
  * @param {object} options
  * @param {IDBDatabase} options.db Vault database.
  * @param {() => string|null} options.getUid Session owner; `null` when absent.
- * @param {() => Promise<object>} options.getSubkeys Subkeys (dataEncryptionKey, hmacIdKey...).
+ * @param {(uid: string) => Promise<object>} options.getSubkeys Subkeys (dataEncryptionKey, hmacIdKey...).
  * @param {(storageKey: string, logicalId: string) => Promise<any>} options.readPayload Payload to
  * send.
  * @param {(change: object) => Promise<boolean>} options.applyRemote Applies the remote change.
@@ -239,14 +239,15 @@ export function createSyncEngine({
     return coalesceQueue(ham).length
   }
 
-  async function readCursor() {
-    const kayit = await idbGet(db, metaStore, 'syncPullCursor')
+  async function readCursor(uid = getUid()) {
+    if (!uid) return null
+    const kayit = await idbGet(db, metaStore, `syncPullCursor:${uid}`)
     return normalizeCursor(kayit)
   }
 
-  async function writeCursor(cursor) {
-    if (!cursor) return
-    await idbPut(db, metaStore, { id: 'syncPullCursor', ...cursor, savedAt: now() })
+  async function writeCursor(cursor, uid = getUid()) {
+    if (!cursor || !uid) return
+    await idbPut(db, metaStore, { id: `syncPullCursor:${uid}`, ...cursor, savedAt: now() })
   }
 
   /** Turns a single queue record into an encrypted cloud document. */
@@ -284,7 +285,8 @@ export function createSyncEngine({
     let chunkRevision = null
     if (!silme && kayit.entityType === 'session' && zarf.ciphertext.length > SESSION_DOC_SAFE_BYTES) {
       const bytes = encoder.encode(JSON.stringify(yuk))
-      chunkRevision = `${kayit.entityVersion.wallTimeMs}-${kayit.entityVersion.logicalCounter}-${kayit.entityVersion.deviceId}`
+      const attemptId = globalThis.crypto.randomUUID().replaceAll('-', '')
+      chunkRevision = `${kayit.entityVersion.wallTimeMs}-${kayit.entityVersion.logicalCounter}-${kayit.entityVersion.deviceId}_${attemptId}`
       chunks = []
       for (let offset = 0, index = 0; offset < bytes.length; offset += SESSION_CHUNK_BYTES, index += 1) {
         const encrypted = await encryptBytes(
@@ -367,8 +369,7 @@ export function createSyncEngine({
 
   /** Steps 6-8: pulls remote changes and applies them. */
   async function cekUzakDegisiklikler(uid, subkeys) {
-    const baslangic = await readCursor()
-    let imlec = baslangic
+    let imlec = await readCursor(uid)
     let uygulanan = 0
     let cekilen = 0
 
@@ -377,21 +378,22 @@ export function createSyncEngine({
       const belgeler = Array.isArray(yanit?.documents) ? yanit.documents : []
       if (belgeler.length === 0) break
       cekilen += belgeler.length
+      const previousCursor = imlec
 
       for (const uzak of belgeler) {
-        // An unreadable document is not skipped silently; the cursor is kept so
-        // it can be retried.
         const sonuc = await uzakUygula(uid, subkeys, uzak)
         if (sonuc) uygulanan += 1
         const yeni = cursorFromDocument(uzak)
         if (ilerlemeVarMi(imlec, yeni)) imlec = yeni
       }
 
+      if (!ilerlemeVarMi(previousCursor, imlec)) break
+      // Save each completed page so a later network or quota error cannot
+      // force the next run to spend its quota fetching the same pages again.
+      await writeCursor(imlec, uid)
       if (belgeler.length < (yanit.pageSize || pullLimit)) break
     }
 
-    // Step 9: the cursor is saved only if it moved forward.
-    if (ilerlemeVarMi(baslangic, imlec)) await writeCursor(imlec)
     return { pulled: cekilen, applied: uygulanan, quarantined: 0 }
   }
 
@@ -448,6 +450,7 @@ export function createSyncEngine({
       : null
     if (!isIncomingNewer(uzakSurum, yerelSurum)) return false
 
+    if (uid !== getUid()) throw new Error('sync_signed_out')
     const silindi = uzak.deleted === true || entityType === 'tombstone'
     const uygulandi = await applyRemote({
       entityType,
@@ -477,8 +480,9 @@ export function createSyncEngine({
         return { skipped: SYNC_SKIP.OFFLINE }
       }
 
+      const leaseOwner = globalThis.crypto.randomUUID()
       const kilit = acquireLease(db, metaStore, SYNC_LEASE_NAME, {
-        owner: deviceId,
+        owner: leaseOwner,
         now: now(),
         ttlMs: leaseTtlMs,
       })
@@ -491,7 +495,7 @@ export function createSyncEngine({
       bildir(SYNC_STATE.SYNCING)
       try {
         // Step 2: subkeys.
-        const subkeys = await getSubkeys()
+        const subkeys = await getSubkeys(uid)
         if (!subkeys?.dataEncryptionKey || !subkeys?.hmacIdKey) {
           throw new Error('sync_subkeys_invalid')
         }
@@ -513,7 +517,7 @@ export function createSyncEngine({
         bildir(SYNC_STATE.ERROR, { message: error?.message || 'sync_failed' })
         throw error
       } finally {
-        await releaseLease(db, metaStore, SYNC_LEASE_NAME, deviceId)
+        await releaseLease(db, metaStore, SYNC_LEASE_NAME, leaseOwner)
       }
     } finally {
       calisiyor = false

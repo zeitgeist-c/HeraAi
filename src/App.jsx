@@ -13,6 +13,10 @@ import StatsPanel from './components/StatsPanel'
 import ChangelogPanel from './components/ChangelogPanel'
 import WelcomeScreen from './components/WelcomeScreen'
 import ModelSelector from './components/ModelSelector'
+import ComposerContext from './components/ComposerContext'
+import { createChatBranch, normalizeBranchOrigin } from './lib/chatBranch'
+import { PAGE_CAPTURE_STORAGE_KEY } from './lib/pageCapture'
+import { getQuickCommandInputTypes, normalizeQuickCommands, QUICK_COMMANDS_KEY } from './lib/quickCommands'
 import { AttachmentGallery } from './components/ImageLightbox'
 import { cancelCropOverlay, injectCropOverlay } from './lib/injectCropOverlay'
 import {
@@ -29,7 +33,6 @@ import { bytesToBase64, recordedBlobToWav, splitWavIntoChunks } from './lib/audi
 import { processAttachmentFile, validateAttachmentGroup } from './lib/fileParsers'
 import {
   attachmentIdsFromSessions,
-  cleanupOrphanAttachments,
   deleteAttachment,
   migrateLegacySessionAttachments,
   putAttachment,
@@ -85,6 +88,7 @@ function appendToInputValue(current, text) {
 // the send falls back to the heuristic. 8 s ceiling, never delays the
 // send.
 const SEARCH_GATE_TIMEOUT_MS = 8_000
+const DEFAULT_REQUEST_CONTEXT = Object.freeze({ includeHistory: true, excludedAttachmentIds: [], excludedUrls: [] })
 
 async function resolveSearchGate(userText) {
   try {
@@ -144,6 +148,15 @@ function mergeAttachmentRefs(existing = [], additions = []) {
     if (!refs.has(key)) refs.set(key, attachment)
   }
   return Array.from(refs.values())
+}
+
+function cleanupRemovedSessionAttachments(removedSessions, retainedSessions) {
+  const retainedIds = attachmentIdsFromSessions(retainedSessions)
+  for (const id of attachmentIdsFromSessions(removedSessions)) {
+    if (!retainedIds.has(id)) {
+      void deleteAttachment(id).catch(error => console.error('Attachment cleanup failed', error))
+    }
+  }
 }
 
 function normalizeConversationMessages(messages) {
@@ -497,6 +510,10 @@ function App() {
   const [chatSearchQuery, setChatSearchQuery] = useState('')
   const [chatSearchIndex, setChatSearchIndex] = useState(0)
   const [activeMode, setActiveMode] = useState(null)
+  const [pageCaptures, setPageCaptures] = useState([])
+  const [requestContext, setRequestContext] = useState(DEFAULT_REQUEST_CONTEXT)
+  const [quickCommands, setQuickCommands] = useState([])
+  const [preparedCommand, setPreparedCommand] = useState(null)
   const [isCropActive, setIsCropActive] = useState(false)
   const [selectedModel, setSelectedModel] = useState(DEFAULT_MODEL)
   const [selectedProvider, setSelectedProvider] = useState(DEFAULT_PROVIDER)
@@ -598,6 +615,47 @@ function App() {
     textarea.focus()
     if (Number.isInteger(caretPosition)) {
       textarea.setSelectionRange(caretPosition, caretPosition)
+    }
+  }, [])
+
+  useEffect(() => {
+    if (typeof chrome === 'undefined' || !chrome.storage?.session) return
+    const captureId = new URLSearchParams(window.location.search).get('capture')
+    let disposed = false
+    let draining = false
+    let requested = false
+    async function claimCaptures() {
+      if (disposed || document.visibilityState === 'hidden') return
+      requested = true
+      if (draining) return
+      draining = true
+      try {
+        const windowId = captureId ? undefined : (await chrome.windows?.getCurrent?.())?.id
+        if (!captureId && !Number.isInteger(windowId)) return
+        while (!disposed && requested) {
+          requested = false
+          const response = await sendRuntimeMessage({ type: 'TAKE_PAGE_CAPTURE', windowId, captureId })
+          if (disposed || !response?.capture) continue
+          const capture = response.capture
+          setPageCaptures(current => current.some(item => item.id === capture.id) ? current : [...current, capture])
+          if (!captureId) requested = true
+        }
+      } catch (error) {
+        console.error('Page capture could not be loaded', error)
+      } finally {
+        draining = false
+      }
+    }
+    const onStorageChange = (changes, namespace) => {
+      if (namespace === 'session' && changes[PAGE_CAPTURE_STORAGE_KEY]) void claimCaptures()
+    }
+    chrome.storage.onChanged.addListener(onStorageChange)
+    document.addEventListener('visibilitychange', claimCaptures)
+    void claimCaptures()
+    return () => {
+      disposed = true
+      chrome.storage.onChanged.removeListener(onStorageChange)
+      document.removeEventListener('visibilitychange', claimCaptures)
     }
   }, [])
 
@@ -2279,6 +2337,7 @@ function App() {
           'showSources',
           'selectedText',
           'pendingPageUrl',
+          QUICK_COMMANDS_KEY,
           'selectedModel',
           'modelPreferences',
           'selectedProvider',
@@ -2290,6 +2349,7 @@ function App() {
       }
       if (disposed) return
 
+      setQuickCommands(normalizeQuickCommands(result[QUICK_COMMANDS_KEY]))
       const systemInstructionConfig = resolveSystemInstructionConfig(result)
       const config = {
         theme: result.theme || 'system',
@@ -2528,10 +2588,6 @@ function App() {
           void chrome.storage.local.remove(['activeGeneration'])
         }
       }
-      void cleanupOrphanAttachments(nextSessions).catch(error => {
-        console.error('Attachment cleanup failed', error)
-      })
-
       activeGenerationRef.current = null
       lastGenerationRevisionRef.current = 0
       initializationComplete = true
@@ -2552,6 +2608,7 @@ function App() {
 
     const storageListener = (changes, namespace) => {
       if (namespace !== 'local') return
+      if (changes[QUICK_COMMANDS_KEY]) setQuickCommands(normalizeQuickCommands(changes[QUICK_COMMANDS_KEY].newValue))
       if (changes.selectedText?.newValue) {
         setInput(previous => appendToInputValue(previous, changes.selectedText.newValue))
         void chrome.storage.local.remove(['selectedText'])
@@ -2943,6 +3000,8 @@ function App() {
     setMessages(welcomeMsg)
     setAttachments([])
     setInput('')
+    setRequestContext(DEFAULT_REQUEST_CONTEXT)
+    setPreparedCommand(null)
     void enqueueStorageWrite({ sessions: nextSessions, activeSessionId: id })
     setShowBulkDeleteConfirm(false)
     setShowHistory(false)
@@ -2966,6 +3025,10 @@ function App() {
       setActiveSessionId(id)
       setMessages(messagesRef.current)
       setAttachments([])
+      if (isSwitchingSession) {
+        setRequestContext(DEFAULT_REQUEST_CONTEXT)
+        setPreparedCommand(null)
+      }
       stickToBottomOnNextRender()
       void enqueueStorageWrite({ activeSessionId: id })
       if (
@@ -2981,6 +3044,59 @@ function App() {
     setShowBulkDeleteConfirm(false)
     setShowHistory(false)
   }, [cancelActiveGeneration, enqueueStorageWrite, prepareGenerationPresentation, queueGenerationContent, setGenerating, stickToBottomOnNextRender, stopAssistantDisplayQueue])
+
+  const openChatBranch = useCallback(async (message) => {
+    if (isGeneratingRef.current || activeGenerationRef.current?.jobId) return
+    const sourceId = activeSessionIdRef.current
+    const write = async () => {
+      if (isGeneratingRef.current || activeGenerationRef.current?.jobId || activeSessionIdRef.current !== sourceId) return null
+      const stored = await chrome.storage.local.get(['sessions'])
+      const storedSessions = Array.isArray(stored?.sessions) ? stored.sessions : sessionsRef.current
+      const source = storedSessions.find(session => session.id === sourceId)
+      const branch = createChatBranch(source, message.id, {
+        title: t('chat.branch.title', { title: source?.title || t('chat.new_chat') }),
+      })
+      if (!branch) throw new Error('branch_source_unavailable')
+      const nextSessions = [...storedSessions, branch]
+      const activate = activeSessionIdRef.current === sourceId
+      await setChromeStorage({ sessions: nextSessions, ...(activate ? { activeSessionId: branch.id } : {}) })
+      persistedSessionIdsRef.current.add(branch.id)
+      return { branch, nextSessions, activate }
+    }
+    const queuedWrite = storageWriteQueueRef.current.catch(() => undefined).then(() => (
+      navigator.locks?.request ? navigator.locks.request('heraai-chat-branch', write) : write()
+    ))
+    storageWriteQueueRef.current = queuedWrite.catch(() => undefined)
+    try {
+      const result = await trackStructuralStorageWrite(queuedWrite)
+      if (!result || !mountedRef.current) return
+      sessionsRef.current = result.nextSessions
+      setSessions(result.nextSessions)
+      if (result.branch.syncPolicy === 'synced') autoSyncSchedulerRef.current?.noteLocalChange()
+      if (result.activate && activeSessionIdRef.current === sourceId && !activeGenerationRef.current?.jobId) {
+        setInput('')
+        loadSession(result.branch.id)
+      }
+    } catch (error) {
+      console.error('Chat branch creation failed', error)
+      notifyError(t('chat.branch.error'))
+    }
+  }, [loadSession, t, trackStructuralStorageWrite])
+
+  const openBranchOrigin = useCallback(async (origin) => {
+    try {
+      const stored = await chrome.storage.local.get(['sessions'])
+      const source = stored?.sessions?.find(session => String(session.id) === origin.sessionId)
+      if (!source) return
+      if (!sessionsRef.current.some(session => session.id === source.id)) {
+        sessionsRef.current = [...sessionsRef.current, source]
+        setSessions(sessionsRef.current)
+      }
+      loadSession(source.id)
+    } catch (error) {
+      console.error('Original chat could not be loaded', error)
+    }
+  }, [loadSession])
 
   const deleteSession = useCallback(async (id) => {
     try {
@@ -3030,7 +3146,13 @@ function App() {
         nextSessions.forEach(session => {
           if (session?.id) persistedSessionIdsRef.current.add(session.id)
         })
-        return { nextSessions, nextActiveSessionId, nextMessages, wasActiveSession }
+        return {
+          nextSessions,
+          nextActiveSessionId,
+          nextMessages,
+          wasActiveSession,
+          removedSessions: sourceSessions.filter(session => session?.id === id),
+        }
       }
 
       const queuedWrite = storageWriteQueueRef.current
@@ -3058,7 +3180,7 @@ function App() {
         setAttachments([])
         stickToBottomOnNextRender()
       }
-      void cleanupOrphanAttachments(result.nextSessions).catch(error => console.error('Attachment cleanup failed', error))
+      cleanupRemovedSessionAttachments(result.removedSessions, result.nextSessions)
     } catch (error) {
       console.error('Chat deletion failed', error)
       notifyError(t('chat.bulk_delete.error', {
@@ -3127,7 +3249,7 @@ function App() {
             return { ...session, messages: generationMessages || session.messages || [] }
           })
         const preservedSessions = sourceSessions.filter(session => !includeStarred && session?.isStarred === true)
-        const deletedCount = sourceSessions.length - preservedSessions.length
+        const removedSessions = sourceSessions.filter(session => includeStarred || session?.isStarred !== true)
 
         let nextSessions = preservedSessions
         let nextActiveSessionId = null
@@ -3160,7 +3282,7 @@ function App() {
           if (session?.id) persistedSessionIdsRef.current.add(session.id)
         })
         return {
-          deletedCount,
+          removedSessions,
           nextActiveSessionId,
           nextMessages,
           nextSessions,
@@ -3190,6 +3312,7 @@ function App() {
       setAttachments([])
       setInput('')
       stickToBottomOnNextRender()
+      cleanupRemovedSessionAttachments(result.removedSessions, result.nextSessions)
 
       if (typeof chrome !== 'undefined' && chrome.storage?.local?.remove) {
         void chrome.storage.local.remove(['chatHistory']).catch(error => {
@@ -3200,8 +3323,8 @@ function App() {
       setShowBulkDeleteConfirm(false)
       setShowHistory(false)
       notifySuccess(t('chat.bulk_delete.success', {
-        count: result.deletedCount,
-        defaultValue: `${result.deletedCount} unstarred chats deleted.`,
+        count: result.removedSessions.length,
+        defaultValue: `${result.removedSessions.length} unstarred chats deleted.`,
       }))
     } catch (error) {
       console.error('Bulk chat deletion failed', error)
@@ -3407,14 +3530,15 @@ function App() {
     }
   }, [focusComposer, reportVoiceKeyStatus, resetDictation, t])
 
-  const stopLiveDictation = useCallback(async (commit = true) => {
+  const stopLiveDictation = useCallback(async (commit = true, graceMs) => {
     const transcriber = dictationLiveRef.current
     const stoppingToken = dictationLiveTokenRef.current
     if (!transcriber || !stoppingToken) return
     dictationLiveRef.current = null
+    clearDictationTimers()
     dictationPhaseRef.current = 'transcribing'
     setDictationPhase('transcribing')
-    try { await transcriber.finish() } catch { /* ignored */ }
+    try { await transcriber.finish({ graceMs }) } catch { /* ignored */ }
     // İptal, yeni oturum ya da tamamlanmış oturum araya girdiyse dokunulmaz.
     if (stoppingToken.epoch !== dictationStartEpochRef.current || stoppingToken !== dictationLiveTokenRef.current || dictationLiveRef.current !== null) return
     releaseDictationStream()
@@ -3433,7 +3557,7 @@ function App() {
     } finally {
       if (dictationLiveRef.current === null) resetDictation()
     }
-  }, [focusComposer, releaseDictationStream, resetDictation, t])
+  }, [clearDictationTimers, focusComposer, releaseDictationStream, resetDictation, t])
 
   const abortLiveDictation = useCallback(async () => {
     const transcriber = dictationLiveRef.current
@@ -3474,6 +3598,7 @@ function App() {
       try { raw = await getRawKey('gemini', entry.id) } catch { continue }
       if (!raw) continue
       const sessionToken = { epoch: startEpoch }
+      let connectionClosed = false
       const transcriber = new LiveTranscriber({
         onInterim: interim => {
           if (sessionToken !== dictationLiveTokenRef.current) return
@@ -3490,6 +3615,13 @@ function App() {
           if (sessionToken !== dictationLiveTokenRef.current) return
           dictationLiveErrorRef.current = true
         },
+        onClose: () => {
+          connectionClosed = true
+          if (sessionToken !== dictationLiveTokenRef.current || dictationPhaseRef.current !== 'streaming') return
+          dictationLiveErrorRef.current = true
+          releaseDictationStream()
+          void stopLiveDictation(true, 0)
+        },
       })
       try {
         await transcriber.start({ apiKey: raw, stream })
@@ -3497,6 +3629,10 @@ function App() {
       if (startEpoch !== dictationStartEpochRef.current) {
         await transcriber.abort()
         return false
+      }
+      if (connectionClosed) {
+        await transcriber.abort()
+        continue
       }
       reportVoiceKeyStatus({ keyId: entry.id, status: 'success' })
       dictationLiveRef.current = transcriber
@@ -3517,7 +3653,7 @@ function App() {
       return true
     }
     return false
-  }, [reportVoiceKeyStatus, stopDictationRecording, stopLiveDictation, t])
+  }, [releaseDictationStream, reportVoiceKeyStatus, stopDictationRecording, stopLiveDictation, t])
 
   const cancelDictation = useCallback(() => {
     dictationStartEpochRef.current += 1
@@ -3710,24 +3846,37 @@ function App() {
     if (dictationPhaseRef.current !== 'idle') return
     const hasDirectActionText = typeof directActionText === 'string'
     const safeInput = typeof input === 'string' ? input : ''
-    const userText = hasDirectActionText ? directActionText : safeInput.trim()
     const retryUserMessage = actionOptions?.retryUserMessage
+    const usesComposer = !retryUserMessage && !hasDirectActionText
+    const captures = usesComposer ? pageCaptures : []
+    const selectedCaptures = captures.filter(capture => capture.kind === 'selection')
+    const capturedUrls = captures.filter(capture => capture.kind === 'page').map(capture => capture.url)
+      .filter(url => url && !requestContext.excludedUrls.includes(url))
+    const command = usesComposer ? preparedCommand : null
+    const typedText = retryUserMessage ? directActionText : requestContext.excludedUrls.reduce((text, url) => (
+      listPublicUrls(text).includes(url) ? removePublicUrlFromText(text, url) : text
+    ), hasDirectActionText ? directActionText : safeInput.trim())
+    let userText = command ? appendToInputValue(command.prompt, typedText) : typedText
+    if (!userText && selectedCaptures.length > 0) userText = t('chat.composer_context.default_prompt')
+    if (!userText && capturedUrls.length > 0) userText = t('chat.prompts.summarize_urls')
+    const includeHistory = retryUserMessage ? retryUserMessage.contextHistoryIncluded !== false : requestContext.includeHistory
     const requestSessionId = activeSessionIdRef.current
     const requestSession = sessionsRef.current.find(session => session?.id === requestSessionId)
     const activeContextAttachments = activeAttachmentRefs(requestSession)
+      .filter(attachment => !requestContext.excludedAttachmentIds.includes(attachment.id))
     const existingContextUrls = Array.isArray(requestSession?.activeWebUrls)
       ? requestSession.activeWebUrls
       : []
-    const draftAttachmentIds = attachments.map(attachment => attachment?.id).filter(Boolean)
     const draftAttachments = retryUserMessage
       ? (Array.isArray(retryUserMessage.attachments) ? retryUserMessage.attachments : [])
-      : attachments
+      : attachments.filter(attachment => !requestContext.excludedAttachmentIds.includes(attachment.id))
+    const draftAttachmentIds = draftAttachments.map(attachment => attachment?.id).filter(Boolean)
     const canReusePreviousImage = !retryUserMessage
       && requestsPreviousImage(userText)
       && activeContextAttachments.length > 0
     const canReusePreviousWeb = !retryUserMessage
       && requestsPreviousWebSource(userText)
-      && existingContextUrls.length > 0
+      && existingContextUrls.some(url => !requestContext.excludedUrls.includes(url))
     if (!userText && draftAttachments.length === 0) return
     // A terminal result may still be waiting for its storage acknowledgement.
     // Give finalization another chance before treating it as a running request.
@@ -3746,11 +3895,12 @@ function App() {
     if (isGeneratingRef.current) return
 
     const supportedModes = new Set(['chat', 'vision', 'web'])
-    const autoDetectedUrls = retryUserMessage ? [] : listPublicUrls(userText)
+    const autoDetectedUrls = retryUserMessage ? [] : [...listPublicUrls(typedText), ...capturedUrls]
     const autoWebSearch = !retryUserMessage
       && draftAttachments.length === 0
       && !canReusePreviousImage
       && autoDetectedUrls.length === 0
+      && selectedCaptures.length === 0
       && needsWebSearch(userText)
     const automaticMode = (canReusePreviousWeb || autoDetectedUrls.length > 0 || autoWebSearch)
       ? 'web'
@@ -3767,6 +3917,7 @@ function App() {
       && !canReusePreviousImage
       && autoDetectedUrls.length === 0
       && !autoWebSearch
+      && selectedCaptures.length === 0
       && !/```/.test(userText)
       ? resolveSearchGate(userText)
       : null
@@ -3780,7 +3931,7 @@ function App() {
       explicitUrls = mode === 'web'
         ? (retryUserMessage && Array.isArray(retryUserMessage.webUrls)
             ? retryUserMessage.webUrls
-            : extractPublicUrls(userText))
+            : [...new Set([...extractPublicUrls(typedText), ...capturedUrls])])
         : []
     } catch (error) {
       const autoTriggered = mode === 'web'
@@ -3806,9 +3957,17 @@ function App() {
           explicitUrls,
           previousUrls: existingContextUrls,
           includePreviousWeb: mode === 'web',
+          excludedUrls: requestContext.excludedUrls,
         })
     const sourceAttachments = contextSelection.attachments
     const requestUrls = contextSelection.urls
+    if (command?.inputTypes) {
+      const available = getQuickCommandInputTypes(typedText || selectedCaptures[0]?.text || requestUrls[0], sourceAttachments)
+      if (!command.inputTypes.some(type => available.has(type))) {
+        notifyError(t('chat.quick_commands.incompatible'))
+        return
+      }
+    }
     if (!userText && sourceAttachments.length === 0) return
     try {
       validateAttachmentGroup([], sourceAttachments)
@@ -3837,6 +3996,14 @@ function App() {
         ? t('chat.prompts.summarize_context')
         : t('chat.prompts.summarize_files')
       displayContent = ''
+    }
+    if (selectedCaptures.length > 0) {
+      const notes = selectedCaptures.map(capture => [
+        capture.title ? `${t('chat.composer_context.selection_label')} — ${capture.title}` : t('chat.composer_context.selection_label'),
+        ...capture.text.split('\n').map(line => `> ${line}`),
+      ].join('\n')).join('\n\n')
+      requestText = `${requestText}\n\n${t('chat.composer_context.reference_instruction')}\n\n${notes}`
+      displayContent = `${userText}\n\n${notes}`
     }
 
     const selectedRequestModels = [
@@ -3911,6 +4078,7 @@ function App() {
           mode,
           webUrls: requestUrls,
         })
+    if (!includeHistory) userMsg.contextHistoryIncluded = false
     const assistantMsg = createAssistantMessage({
       id: assistantMessageId,
       requestId,
@@ -3988,7 +4156,12 @@ function App() {
       setMessages(optimisticMessages)
       if (!retryUserMessage) {
         setInput('')
-        setAttachments([])
+        setAttachments(current => current.filter(attachment => requestContext.excludedAttachmentIds.includes(attachment.id)))
+        setRequestContext(DEFAULT_REQUEST_CONTEXT)
+        if (usesComposer) {
+          setPageCaptures(current => current.filter(capture => !captures.some(sent => capture.id === sent.id)))
+          setPreparedCommand(null)
+        }
       }
     })
 
@@ -4102,6 +4275,7 @@ function App() {
         sessionTitle,
         systemInstruction: appConfig?.systemInstruction || '',
         requestMessages,
+        ...(includeHistory ? {} : { includeHistory: false }),
         attachmentIds,
         activeAttachmentIds: nextActiveAttachmentIds,
         activeWebUrls: nextActiveWebUrls,
@@ -4148,12 +4322,13 @@ function App() {
         }
       }
     }
-  }, [input, attachments, appConfig, selectedModel, selectedProvider, finalizeGeneration, handleGenerationState, mergeSessionMessages, persistSessionMessagesFromLatestStorage, resolveSessionTitle, setGenerating, stickToBottomOnNextRender, stopAssistantDisplayQueue, t])
+  }, [input, attachments, appConfig, selectedModel, selectedProvider, pageCaptures, preparedCommand, requestContext, finalizeGeneration, handleGenerationState, mergeSessionMessages, persistSessionMessagesFromLatestStorage, resolveSessionTitle, setGenerating, stickToBottomOnNextRender, stopAssistantDisplayQueue, t])
 
   handleSendRef.current = handleSend
 
 
   const handleKeyDown = useCallback((e) => {
+    if (e.nativeEvent.isComposing || e.nativeEvent.keyCode === 229) return
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault()
       if (dictationPhaseRef.current !== 'idle') return
@@ -4173,16 +4348,20 @@ function App() {
     setGenerating(true)
     const previousDrafts = attachments
     const baseDrafts = append ? previousDrafts : []
-    const currentSession = sessionsRef.current.find(session => session?.id === activeSessionIdRef.current)
+    const sessionId = activeSessionIdRef.current
+    const currentSession = sessionsRef.current.find(session => session?.id === sessionId)
     const contextAttachments = activeAttachmentRefs(currentSession)
     const accepted = []
+    const isCurrentDraft = () => mountedRef.current && activeSessionIdRef.current === sessionId
     let totalTextChars = 0
 
     try {
       for (const file of candidates) {
+        if (!isCurrentDraft()) break
         try {
           validateAttachmentGroup([file], [...contextAttachments, ...baseDrafts, ...accepted])
           const prepared = await processAttachmentFile(file)
+          if (!isCurrentDraft()) break
           const nextTextChars = totalTextChars + Number(prepared.modelText?.length || 0)
           if (nextTextChars > 1_000_000) {
             const error = new Error('Extracted attachment text exceeds 1,000,000 characters.')
@@ -4192,11 +4371,21 @@ function App() {
           accepted.push(await putAttachment(prepared))
           totalTextChars = nextTextChars
         } catch (error) {
+          if (!isCurrentDraft()) break
           console.error('File processing error', error)
           notifyError(t(`chat.generation_errors.${error?.code || 'attachment_invalid'}`, {
             defaultValue: error?.message || t('chat.file_error'),
           }))
         }
+      }
+
+      if (!isCurrentDraft()) {
+        for (const attachment of accepted) {
+          void deleteAttachment(attachment.id).catch(error => {
+            console.error('Discarded attachment cleanup failed', error)
+          })
+        }
+        return
       }
 
       if (accepted.length > 0) {
@@ -4222,7 +4411,7 @@ function App() {
       }
     } finally {
       attachmentProcessingRef.current = false
-      setGenerating(Boolean(activeGenerationRef.current?.jobId))
+      if (mountedRef.current) setGenerating(Boolean(activeGenerationRef.current?.jobId))
     }
   }, [attachments, setGenerating, t])
 
@@ -4709,6 +4898,8 @@ function App() {
         <SettingsPanel
           currentConfig={{}}
           currentModel={selectedModel}
+          quickCommands={quickCommands}
+          onQuickCommandsChange={setQuickCommands}
           onSave={(newConfig) => {
             setAppConfig(newConfig)
             applyTheme(newConfig.theme, newConfig.customPrimaryColor)
@@ -4758,8 +4949,41 @@ function App() {
     !messages[0]?.status &&
     !messages[0]?.attachments?.length
   )
-  const activeSessionTitle = sessions.find(session => session?.id === activeSessionId)?.title
+  const currentSession = sessions.find(session => session?.id === activeSessionId)
+  const activeSessionTitle = currentSession?.title
     || t('chat.new_chat')
+  const branchOrigin = normalizeBranchOrigin(currentSession?.branchFrom)
+  const hasBranchOrigin = branchOrigin && sessions.some(session => String(session.id) === branchOrigin.sessionId)
+  const firstUserMessageIndex = messages.findIndex(message => message.role === 'user')
+  const visibleInput = requestContext.excludedUrls.reduce((text, url) => (
+    listPublicUrls(text).includes(url) ? removePublicUrlFromText(text, url) : text
+  ), input)
+  const previewText = preparedCommand ? appendToInputValue(preparedCommand.prompt, visibleInput) : visibleInput
+  const requestPreview = selectRequestContext({
+    text: previewText,
+    draftAttachments: attachments,
+    previousAttachments: activeAttachmentRefs(currentSession),
+    explicitUrls: [...new Set([...listPublicUrls(visibleInput), ...pageCaptures.filter(capture => capture.kind === 'page' && capture.url).map(capture => capture.url)])],
+    previousUrls: currentSession?.activeWebUrls,
+    includePreviousWeb: true,
+    excludedAttachmentIds: requestContext.excludedAttachmentIds,
+    excludedUrls: requestContext.excludedUrls,
+  })
+  const inputTypes = getQuickCommandInputTypes(visibleInput || pageCaptures.map(capture => capture.text || capture.url).join(' '), requestPreview.attachments)
+  const modelCapabilities = getModelDescriptor(selectedModel, selectedProvider)?.capabilities
+  const compatibilityWarning = requestPreview.attachments.some(attachment => attachment.mimeType === 'application/pdf') && modelCapabilities?.supportsPdf !== true
+    ? t('chat.generation_errors.pdf_requires_gemini')
+    : requestPreview.attachments.some(attachment => attachment.mimeType?.startsWith('image/')) && modelCapabilities?.supportsImage === false
+      ? t('chat.generation_errors.image_not_supported') : ''
+  const canSend = Boolean(visibleInput.trim() || requestPreview.attachments.length || requestPreview.urls.length
+    || pageCaptures.some(capture => capture.kind === 'selection') || preparedCommand)
+  const preparePageAction = (action) => {
+    setPreparedCommand(action === 'question' ? null : {
+      title: t(`chat.composer_context.${action}`),
+      prompt: t(`chat.composer_context.${action}_prompt`),
+    })
+    focusComposer()
+  }
 
   const getQuickActionClass = (isActive = false) => (
     `hera-icon-button h-8 w-8 border border-transparent active:scale-95 disabled:pointer-events-none disabled:opacity-35 ${
@@ -4829,12 +5053,19 @@ function App() {
         onSearchNext={() => stepChatSearch(1)}
         onCloseSearch={closeChatSearch}
       />
+      {hasBranchOrigin && (
+        <button type="button" className="self-start px-4 py-1 text-xs text-primary hover:underline" disabled={isGenerating} onClick={() => void openBranchOrigin(branchOrigin)}>
+          {t('chat.branch.source')}
+        </button>
+      )}
 
       {showSettings && (
         <div className="absolute inset-0 z-50 overflow-y-auto bg-background">
           <SettingsPanel
             currentConfig={appConfig}
             currentModel={selectedModel}
+            quickCommands={quickCommands}
+            onQuickCommandsChange={setQuickCommands}
             onClose={() => setShowSettings(false)}
             onSave={(newConfig) => {
               setAppConfig(newConfig)
@@ -4880,6 +5111,8 @@ function App() {
                   searchCurrent={msg.id != null && msg.id === currentChatSearchId}
                   onEdit={handleEditMessage}
                   onRetry={handleRetryMessage}
+                  onBranch={firstUserMessageIndex >= 0 && idx >= firstUserMessageIndex ? openChatBranch : undefined}
+                  branchDisabled={isGenerating}
                   retryModels={localizedModelCatalog}
                   modelLabels={localizedModelLabels}
                   currentModel={selectedModel}
@@ -4941,6 +5174,26 @@ function App() {
           >
             <span aria-hidden="true" className="h-0.5 w-9 rounded-full bg-muted-foreground/35 transition-colors group-hover:bg-primary/55" />
           </div>
+          <ComposerContext
+            captures={pageCaptures}
+            selection={requestPreview}
+            historyCount={normalizeConversationMessages(messages).length}
+            includeHistory={requestContext.includeHistory}
+            onIncludeHistory={includeHistory => setRequestContext(current => ({ ...current, includeHistory }))}
+            onRemoveCapture={id => setPageCaptures(current => current.filter(capture => capture.id !== id))}
+            onPageAction={preparePageAction}
+            onExcludeAttachment={id => setRequestContext(current => ({ ...current, excludedAttachmentIds: [...current.excludedAttachmentIds, id] }))}
+            onExcludeUrl={url => setRequestContext(current => ({ ...current, excludedUrls: [...current.excludedUrls, url] }))}
+            omittedCount={requestContext.excludedAttachmentIds.length + requestContext.excludedUrls.length}
+            onRestoreOmitted={() => setRequestContext(current => ({ ...DEFAULT_REQUEST_CONTEXT, includeHistory: current.includeHistory }))}
+            commands={quickCommands}
+            commandInputTypes={inputTypes}
+            preparedCommand={preparedCommand}
+            onPrepareCommand={command => { setPreparedCommand(command); focusComposer() }}
+            onClearCommand={() => setPreparedCommand(null)}
+            disabled={isGenerating || dictationPhase !== 'idle'}
+            compatibilityWarning={compatibilityWarning}
+          />
           {draftWebUrls.length > 0 && (
             <div className="flex gap-1.5 overflow-x-auto border-b border-border/60 px-3 py-2">
               {draftWebUrls.map(url => (
@@ -5131,7 +5384,7 @@ function App() {
             <button
               type="button"
               onClick={() => isGenerating ? cancelStream() : handleSend()}
-              disabled={dictationPhase !== 'idle' || (!isGenerating && (!input.trim() && attachments.length === 0))}
+              disabled={dictationPhase !== 'idle' || (!isGenerating && !canSend)}
               title={isGenerating ? t('chat.tooltips.stop') : t('chat.tooltips.send')}
               aria-label={isGenerating ? t('chat.tooltips.stop') : t('chat.tooltips.send')}
               className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl shadow-sm transition-all active:scale-95 disabled:pointer-events-none disabled:opacity-35 ${

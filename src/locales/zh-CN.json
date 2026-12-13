@@ -7,6 +7,18 @@
       "sync": "云端"
     },
     "sync": {
+      "backup_prepared": "加密备份已准备就绪。",
+      "last_backup_prepared": "上次准备的备份",
+      "pending_device": "此设备上的待处理操作",
+      "status_offline": "离线",
+      "backup_scope": "加密备份包含聊天记录、设置、统计数据和 API 密钥。备份包含附件元数据，文件内容保留在此设备上。",
+      "backup_preview": "备份预览",
+      "backup_counts": "聊天：{{sessions}} · 密钥组：{{apiKeyPools}} · 设置：{{settings}}",
+      "backup_replace_notice": "恢复备份将用备份中的聊天记录替换此设备上的聊天记录。",
+      "confirm_restore": "恢复此备份",
+      "restore_local_complete": "备份已恢复到此设备。",
+      "restore_cloud_complete": "云端同步已完成。",
+      "restore_cloud_pending": "云端同步待处理。你可以重试同步，无需再次恢复备份。",
       "title": "通过 Google 账号共享",
       "description": "在同一 Google 账号下的各个浏览器之间同步设置、聊天记录、统计数据和加密的 API 密钥。文件附件保留在本机。",
       "sign_in": "使用 Google 登录",
@@ -136,6 +148,8 @@
       "save_failed": "无法保存设置：浏览器存储空间可能已满。"
     },
     "keys": {
+      "cooldown_remaining": "冷却时间：{{seconds}} 秒",
+      "cooldown_remaining_min": "冷却时间：{{minutes}} 分钟",
       "title": "API 密钥",
       "gemini_section": "Gemini API 密钥",
       "openrouter_section": "OpenRouter API 密钥",
@@ -209,6 +223,53 @@
     }
   },
   "chat": {
+    "composer_context": {
+      "page": "询问此页面",
+      "remove_page": "移除页面上下文",
+      "selection_truncated": "仅发送所选内容的开头部分。",
+      "explain": "解释",
+      "summarize": "总结",
+      "translate": "翻译",
+      "question": "提问",
+      "context": "请求上下文",
+      "omit": "从此请求中移除{{item}}",
+      "history": "包含聊天记录",
+      "clear_command": "移除已准备的命令",
+      "restore_omitted": "重新加入已移除的项目",
+      "default_prompt": "帮我理解选中的文本。",
+      "explain_prompt": "解释选中的内容。",
+      "summarize_prompt": "总结选中的内容。",
+      "translate_prompt": "将选中的内容翻译为当前界面语言。",
+      "selection_label": "选中的文本",
+      "reference_instruction": "请将下列选中的内容作为引用的参考资料。"
+    },
+    "quick_commands": {
+      "title": "快捷命令",
+      "incompatible": "请先添加受支持的输入。",
+      "edit": "编辑",
+      "up": "上移",
+      "down": "下移",
+      "delete": "删除",
+      "name": "命令名称",
+      "prompt": "命令提示词",
+      "inputs": "支持的输入",
+      "text": "文本",
+      "image": "图片",
+      "file": "文件",
+      "save_changes": "保存修改",
+      "add": "添加命令",
+      "write_error": "无法保存命令。",
+      "quick_command_invalid": "请输入名称和提示词，并至少选择一种输入类型。",
+      "quick_command_missing": "此命令已不存在。",
+      "quick_command_limit": "命令列表已满。"
+    },
+    "branch": {
+      "open": "打开新分支",
+      "source": "打开原始对话",
+      "title": "{{title}} — 分支",
+      "error": "无法创建对话分支。"
+    },
+    "voice_live": "实时",
     "placeholder": "向 HeraAi 提问…",
     "ai_disclaimer": "AI 可能会出错。\n请核实重要信息。",
     "attachment": "附件",
@@ -363,6 +424,8 @@
       "nemotron_3_super": "Nemotron 3 Super"
     },
     "sources_label": "来源",
+    "source_reference": "来源 {{number}}",
+    "source_excerpt": "获取文本的摘录",
     "status": {
       "thinking": "思考中…",
       "selecting_model": "思考中… 正在选择模型",

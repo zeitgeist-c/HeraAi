@@ -11,6 +11,27 @@ function fields(value, allowed) {
   if (Object.keys(value).some(key => !allowed.includes(key))) fail('invalid_request')
 }
 
+function validateAccountFields(value) {
+  fields(value, ['schemaVersion', 'cryptoVersion', 'recoveryEnvelope', 'createdAt', 'keyRotationIndex', 'lastCleanupAt'])
+  if (byteSize(value) > 16000) fail('request_too_large')
+}
+
+function validateDeviceFields(value) {
+  fields(value, ['deviceId', 'label', 'platform', 'browser', 'createdAt', 'lastSeenAt', 'lastSyncedAt', 'deviceMasterKeyEnvelope', 'revokedAt', 'disabledAt', 'schemaVersion'])
+  if (byteSize(value) > 16000) fail('request_too_large')
+}
+
+function isObsoleteRevision(revision, entity) {
+  if (!entity?.entityVersion || revision === entity.chunkRevision) return false
+  const match = /^(\d+)-(\d+)-(.+)$/.exec(revision)
+  if (!match) return false
+  const [, wallTime, counter, revisionOwner] = match
+  const wallTimeMs = Number(wallTime), logicalCounter = Number(counter)
+  if (!Number.isSafeInteger(wallTimeMs) || !Number.isSafeInteger(logicalCounter)) return false
+  const deviceId = revisionOwner.replace(/_[0-9a-f]{32}$/, '')
+  return compareVersions({ wallTimeMs, logicalCounter, deviceId }, entity.entityVersion) <= 0
+}
+
 // All data paths are constructed from verified auth.uid. No client path/UID/role is accepted.
 export function createCloudGateway({ db, Timestamp, serverTimestamp = () => Timestamp.now(), now = Date.now }) {
   return async ({ auth, data }) => {
@@ -70,14 +91,32 @@ export function createCloudGateway({ db, Timestamp, serverTimestamp = () => Time
         case 'status':
         case 'beginSync': result = {}; break
         case 'getAccountRoot': result = snapshotData(await read(db.doc(`${root}/account/root`))); break
+        case 'createAccountWithDevice': {
+          fields(args, ['account', 'device'])
+          const { account, device } = args
+          validateAccountFields(account)
+          validateDeviceFields(device)
+          if (!Number.isInteger(account.schemaVersion) || !account.recoveryEnvelope || !device.deviceMasterKeyEnvelope || device.revokedAt || device.disabledAt) fail('invalid_request')
+          const deviceId = segment(device.deviceId)
+          const accountRoot = db.doc(`${root}/account/root`)
+          const deviceRef = db.doc(`${root}/devices/${deviceId}`)
+          const previousAccount = await read(accountRoot)
+          if (previousAccount.exists) fail('sync_account_exists')
+          const previousDevice = await read(deviceRef)
+          const value = previousDevice.data()
+          if (!value?.deviceMasterKeyEnvelope || value.revokedAt || value.disabledAt) devices += 1
+          stage(accountRoot, previousAccount, account)
+          stage(deviceRef, previousDevice, device)
+          result = null; break
+        }
         case 'setAccountRoot': {
           const value = args.value
-          fields(value, ['schemaVersion', 'cryptoVersion', 'recoveryEnvelope', 'createdAt', 'keyRotationIndex', 'lastCleanupAt'])
-          if (byteSize(value) > 16000) fail('request_too_large')
-          if (!Number.isInteger(value.schemaVersion) || !value.recoveryEnvelope) fail('invalid_request')
+          validateAccountFields(value)
           const ref = db.doc(`${root}/account/root`)
           const previous = await read(ref)
-          stage(ref, previous, { ...(previous.data() || {}), ...value })
+          const next = { ...(previous.data() || {}), ...value }
+          if (!Number.isInteger(next.schemaVersion) || !next.recoveryEnvelope) fail('invalid_request')
+          stage(ref, previous, next)
           result = null; break
         }
         case 'getDevice': result = snapshotData(await read(db.doc(`${root}/devices/${segment(args.deviceId)}`))); break
@@ -85,8 +124,7 @@ export function createCloudGateway({ db, Timestamp, serverTimestamp = () => Time
         case 'setDevice': {
           const ref = db.doc(`${root}/devices/${segment(args.deviceId)}`)
           const value = args.value
-          fields(value, ['deviceId', 'label', 'platform', 'browser', 'createdAt', 'lastSeenAt', 'lastSyncedAt', 'deviceMasterKeyEnvelope', 'revokedAt', 'disabledAt', 'schemaVersion'])
-          if (byteSize(value) > 16000) fail('request_too_large')
+          validateDeviceFields(value)
           if (value.deviceId && value.deviceId !== args.deviceId) fail('invalid_request')
           const previous = await read(ref)
           const next = { ...(previous.data() || {}), ...value }
@@ -147,11 +185,14 @@ export function createCloudGateway({ db, Timestamp, serverTimestamp = () => Time
         case 'deleteEntityChunksRevision': {
           const id = segment(args.opaqueEntityId)
           const parent = await read(db.doc(`${root}/entities/${id}`))
-          const protectedRevision = parent.data()?.chunkRevision
-          const revision = args.revision || args.keepRevision || protectedRevision
+          const entity = parent.data()
+          const revision = args.revision || args.keepRevision
           if (revision) segment(revision)
-          // Never delete a revision still referenced by the live entity.
-          if (action === 'deleteEntityChunksRevision' && protectedRevision === revision) { result = { deleted: 0, afterId: null }; break }
+          // A newer revision may still be uploading. Only versions already
+          // superseded by the committed manifest can be removed.
+          if (!entity?.entityVersion || (action === 'deleteEntityChunksRevision' && !isObsoleteRevision(revision, entity))) {
+            result = { deleted: 0, afterId: null }; break
+          }
           let query = db.collection(`${root}/entities/${id}/chunks`).orderBy('__name__').limit(10)
           if (args.afterId) query = query.startAfter(segment(args.afterId))
           const snapshots = await readQuery(query)
@@ -159,7 +200,7 @@ export function createCloudGateway({ db, Timestamp, serverTimestamp = () => Time
           for (const snapshot of snapshots) {
             const chunkRevision = snapshot.data().revision
             const remove = action === 'deleteStaleEntityChunks'
-              ? chunkRevision !== protectedRevision && chunkRevision !== revision : chunkRevision === revision
+              ? chunkRevision !== revision && isObsoleteRevision(chunkRevision, entity) : chunkRevision === revision
             if (remove) { stage(snapshot.ref, snapshot, null); deleted += 1 }
           }
           result = { deleted, afterId: snapshots.length === 10 ? snapshots.at(-1).id : null }; break

@@ -142,6 +142,29 @@ describe('SyncPanel cihaz listesi', () => {
   })
 })
 
+it('shows the one-time recovery code when account creation succeeds and status refresh fails', async () => {
+  let created = false
+  chrome.runtime.sendMessage.mockImplementation((message, callback) => {
+    if (message.type === 'SYNC_INITIALIZE') {
+      created = true
+      callback({ ok: true, recoveryCode: 'test-recovery-code' })
+    } else if (message.type === 'SYNC_GET_STATUS') {
+      callback(created
+        ? { ok: false, errorCode: 'sync_failed' }
+        : { ok: true, status: { ...baseStatus, accountExists: false, linked: false } })
+    } else {
+      callback({ ok: true })
+    }
+    return Promise.resolve()
+  })
+
+  render(<SyncPanel />)
+  fireEvent.click(await screen.findByRole('button', { name: i18n.t('setup.sync.create_account') }))
+
+  expect(await screen.findByText('test-recovery-code')).toBeInTheDocument()
+  expect(notifySuccess).toHaveBeenCalledWith(i18n.t('setup.sync.initialized'))
+})
+
 describe('SyncPanel kendi cihazı kapalıyken', () => {
   it('uyarı gösterir ve şimdi eşitle düğmesini kapatır', async () => {
     mockChrome({ status: { ...baseStatus, deviceDisabled: true } })
@@ -559,6 +582,41 @@ describe('SyncPanel Google girişi dayanıklılığı', () => {
       )
     })
     expect(sentMessages('SYNC_IMPORT_BACKUP')).toHaveLength(0)
+  })
+
+  it('previews an encrypted backup before replacing chats and reports local restore separately from cloud sync', async () => {
+    const ready = { ...baseStatus, pending: 2, pendingScope: 'device', lastBackupPreparedAt: baseStatus.lastSyncAt }
+    mockChrome({ status: ready })
+    const send = chrome.runtime.sendMessage.getMockImplementation()
+    chrome.runtime.sendMessage.mockImplementation((message, callback) => {
+      if (message.type === 'SYNC_PREVIEW_BACKUP') {
+        callback({ ok: true, summary: {
+          accountUid: ready.user.uid, createdAt: ready.lastSyncAt,
+          counts: { sessions: 1, apiKeyPools: 2, settings: 3 }, replacesSessions: true,
+        } })
+        return Promise.resolve()
+      }
+      if (message.type === 'SYNC_IMPORT_BACKUP') {
+        callback({ ok: true, localRestored: true, sync: { state: 'pending', reason: 'offline' } })
+        return Promise.resolve()
+      }
+      return send(message, callback)
+    })
+    const { container } = render(<SyncPanel />)
+    expect(await screen.findByText('Last backup prepared')).toBeInTheDocument()
+    expect(screen.getByText('Pending on this device')).toBeInTheDocument()
+    const file = new File(['{"ciphertext":"example"}'], 'sample.heraai-backup', { type: 'application/json' })
+    fireEvent.change(container.querySelector('input[type="file"]'), { target: { files: [file] } })
+    const preview = await screen.findByRole('region', { name: 'Backup preview' })
+    expect(preview).toHaveTextContent('sample.heraai-backup')
+    expect(preview).toHaveTextContent('Chats: 1 · Key pools: 2 · Settings: 3')
+    expect(sentMessages('SYNC_IMPORT_BACKUP')).toHaveLength(0)
+    fireEvent.click(within(preview).getByRole('button', { name: 'Restore this backup' }))
+    expect(await screen.findByText('Backup restored on this device.')).toBeInTheDocument()
+    expect(screen.getByText(/Cloud sync is pending/)).toBeInTheDocument()
+    expect(sentMessages('SYNC_IMPORT_BACKUP')).toEqual([{
+      type: 'SYNC_IMPORT_BACKUP', backup: { ciphertext: 'example' }, accountUid: ready.user.uid,
+    }])
   })
 })
 

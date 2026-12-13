@@ -152,39 +152,29 @@ async function structuredHtmlText(html) {
   if (typeof DOMParser === 'undefined') return normalizePlainText(sanitized.replace(/<[^>]+>/g, ' '))
 
   const documentNode = new DOMParser().parseFromString(sanitized, 'text/html')
-  const blocks = []
   const visit = node => {
     if (node.nodeType === 3) return node.textContent || ''
     if (node.nodeType !== 1) return ''
     const tag = node.tagName.toLowerCase()
     if (['script', 'style', 'img', 'svg'].includes(tag)) return ''
-    const childText = Array.from(node.childNodes).map(visit).join(' ').replace(/\s+/g, ' ').trim()
-    if (!childText) return ''
-    if (/^h[1-6]$/.test(tag)) {
-      blocks.push(`${'#'.repeat(Number(tag[1]))} ${childText}`)
-      return ''
-    }
-    if (tag === 'li') {
-      blocks.push(`- ${childText}`)
-      return ''
-    }
+    if (tag === 'br') return '\n'
     if (tag === 'tr') {
       const cells = Array.from(node.children)
         .filter(child => ['td', 'th'].includes(child.tagName.toLowerCase()))
-        .map(child => child.textContent.replace(/\s+/g, ' ').trim())
-        .filter(Boolean)
-      if (cells.length) blocks.push(cells.join(' | '))
-      return ''
+        .map(child => visit(child).replace(/\s+/g, ' ').trim())
+      return cells.some(Boolean) ? `\n${cells.join(' | ')}\n` : ''
     }
-    if (['p', 'blockquote', 'pre'].includes(tag)) {
-      blocks.push(childText)
-      return ''
+    if (tag === 'pre') return `\n\n${node.textContent}\n\n`
+    const childText = Array.from(node.childNodes).map(visit).join('')
+    const text = childText.trim()
+    if (/^h[1-6]$/.test(tag)) return text ? `\n\n${'#'.repeat(Number(tag[1]))} ${text}\n\n` : ''
+    if (tag === 'li') return text ? `\n- ${text}\n` : ''
+    if (['p', 'blockquote', 'div', 'section', 'article', 'table', 'ul', 'ol', 'dl', 'dt', 'dd'].includes(tag)) {
+      return text ? `\n\n${text}\n\n` : ''
     }
     return childText
   }
-  const remainder = visit(documentNode.body)
-  if (remainder) blocks.push(remainder)
-  return normalizePlainText(blocks.join('\n\n'))
+  return normalizePlainText(visit(documentNode.body))
 }
 
 async function normalizeTypedText(text, mimeType) {

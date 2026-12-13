@@ -15,10 +15,16 @@ if (-not (Test-Path -LiteralPath $manifestPath)) {
   throw "Build manifest not found at $manifestPath. Run npm run build first."
 }
 
-$manifestRaw = Get-Content -LiteralPath $manifestPath -Raw | ConvertFrom-Json
-$version = [string]$manifestRaw.version
+$distManifestBackup = Get-Content -LiteralPath $manifestPath -Raw
+$distManifest = $distManifestBackup | ConvertFrom-Json
+$version = [string]$distManifest.version
 if ($version -notmatch '^\d+\.\d+\.\d+(?:\.\d+)?$') {
   throw "Invalid extension version in ${manifestPath}: $version"
+}
+$package = Get-Content -LiteralPath (Join-Path $repoRoot 'package.json') -Raw | ConvertFrom-Json
+$sourceManifest = Get-Content -LiteralPath (Join-Path $repoRoot 'manifest.json') -Raw | ConvertFrom-Json
+if ($version -ne $package.version -or $version -ne $sourceManifest.version -or $distManifest.name -cne $sourceManifest.name -or $sourceManifest.name -cne 'HeraAi') {
+  throw 'Package, source manifest and built manifest disagree on the HeraAi identity or version. Rebuild before packaging.'
 }
 
 $cloudBuildPath = Join-Path $distDir 'cloud-build.json'
@@ -30,8 +36,6 @@ if ($cloudBuild.transport -ne 'gateway' -and -not $AllowPrivateCloud) {
 }
 
 # key is stripped only from the copy that goes to the store (new store identity + clean install).
-$distManifest = Get-Content -LiteralPath $manifestPath -Raw | ConvertFrom-Json
-$distManifestBackup = Get-Content -LiteralPath $manifestPath -Raw
 if ($distManifest.PSObject.Properties.Name -contains 'key') {
   $distManifest.PSObject.Properties.Remove('key')
   # Write UTF-8 without a BOM (Set-Content -Encoding UTF8 adds one, which we do not want in the manifest).

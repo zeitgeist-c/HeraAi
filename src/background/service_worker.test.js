@@ -156,6 +156,13 @@ const createChromeMock = ({
     },
     runtime,
     storage: {
+      session: (() => {
+        const session = {};
+        return {
+          get: vi.fn(async key => ({ [key]: clone(session[key]) })),
+          set: vi.fn(async value => Object.assign(session, clone(value))),
+        };
+      })(),
       local: {
         get: storageGet,
         set: storageSet,
@@ -316,15 +323,13 @@ describe('background service worker browser compatibility', () => {
     const mock = createChromeMock({ withSidePanel: false });
     await loadWorker(mock);
     const contextHandler = mock.contextMenuListener.mock.calls[0][0];
-    contextHandler({ menuItemId: 'heraai-send', selectionText: 'hello' }, {});
-
-    expect(mock.chrome.storage.local.set).toHaveBeenCalledWith(
-      { selectedText: 'hello' },
-      expect.any(Function),
-    );
-    expect(mock.createTab).toHaveBeenCalledWith({
-      url: 'chrome-extension://test/index.html',
-    });
+    contextHandler({ menuItemId: 'heraai-send', selectionText: 'hello' }, { windowId: 7, title: 'Test' });
+    await vi.waitFor(() => expect(mock.chrome.storage.session.set).toHaveBeenCalledWith({
+      pendingPageCaptures: [expect.objectContaining({ kind: 'selection', text: 'hello', windowId: 7, title: 'Test' })],
+    }));
+    await vi.waitFor(() => expect(mock.createTab).toHaveBeenCalledWith({
+      url: expect.stringMatching(/^chrome-extension:\/\/test\/index\.html\?capture=/),
+    }));
   });
 
   it('creates a page context-menu item on installation', async () => {
@@ -343,14 +348,40 @@ describe('background service worker browser compatibility', () => {
     const mock = createChromeMock({ withSidePanel: false });
     await loadWorker(mock);
     const contextHandler = mock.contextMenuListener.mock.calls[0][0];
-    contextHandler({ menuItemId: 'heraai-page', pageUrl: 'https://example.com/yazi' }, {});
-    expect(mock.chrome.storage.local.set).toHaveBeenCalledWith(
-      { pendingPageUrl: 'https://example.com/yazi' },
-      expect.any(Function),
-    );
-    expect(mock.createTab).toHaveBeenCalledWith({
-      url: 'chrome-extension://test/index.html',
-    });
+    contextHandler({ menuItemId: 'heraai-page', pageUrl: 'https://example.com/yazi' }, { windowId: 7 });
+    await vi.waitFor(() => expect(mock.chrome.storage.session.set).toHaveBeenCalledWith({
+      pendingPageCaptures: [expect.objectContaining({ kind: 'page', url: 'https://example.com/yazi' })],
+    }));
+    await vi.waitFor(() => expect(mock.createTab).toHaveBeenCalledWith({
+      url: expect.stringMatching(/^chrome-extension:\/\/test\/index\.html\?capture=/),
+    }));
+  });
+
+  it('delivers each capture once and only to its own window', async () => {
+    const mock = createChromeMock();
+    const listener = await loadWorker(mock);
+    const capture = mock.contextMenuListener.mock.calls[0][0];
+    const sender = { url: 'chrome-extension://test/index.html' };
+    capture({ menuItemId: 'heraai-send', selectionText: 'first' }, { windowId: 7 });
+    capture({ menuItemId: 'heraai-send', selectionText: 'second' }, { windowId: 8 });
+    await expect(dispatch(listener, { type: 'TAKE_PAGE_CAPTURE', windowId: 8 }, sender))
+      .resolves.toMatchObject({ capture: { text: 'second' } });
+    await expect(dispatch(listener, { type: 'TAKE_PAGE_CAPTURE', windowId: 8 }, sender))
+      .resolves.toEqual({ ok: true, capture: null });
+    await expect(dispatch(listener, { type: 'TAKE_PAGE_CAPTURE', windowId: 7 }, sender))
+      .resolves.toMatchObject({ capture: { text: 'first' } });
+  });
+
+  it('omits history only in the provider request and preserves it in the stored chat', async () => {
+    const mock = createChromeMock();
+    const listener = await loadWorker(mock);
+    const prior = { id: 'old-user', role: 'user', content: 'Private earlier question' };
+    const current = { id: 'user-1', role: 'user', content: 'Current question' };
+    const result = await dispatch(listener, startMessage({ includeHistory: false, requestMessages: [prior, current] }));
+    expect(result?.ok).toBe(true);
+    expect(runtimeMessages(mock, 'HERA_GENERATION_START').find(message => message.target === 'offscreen')?.requestMessages)
+      .toEqual([current]);
+    expect(mock.storage.sessions[0].messages.slice(0, 2)).toEqual([prior, current]);
   });
 
   it('continues forwarding crop completion and cancellation without holding the response channel open', async () => {
@@ -523,6 +554,27 @@ describe('background generation coordinator', () => {
       ],
     });
     expect(runtimeMessages(mock, 'HERA_GENERATION_START')[0].requestMessages).toEqual(requestMessages);
+  });
+
+  it('routes a text request even when only OpenRouter is available and the history has a PDF reference', async () => {
+    keyManagerMocks.resolveKeysForRequest.mockImplementation(async provider => ({
+      keys: provider === 'openrouter' ? [{ id: 'or1', key: 'openrouter-secret' }] : [],
+      allInCooldown: false,
+    }));
+    const mock = createChromeMock({ initialStorage: { sessions: [] } });
+    const listener = await loadWorker(mock);
+
+    const response = await dispatch(listener, startMessage({
+      selectionMode: 'auto',
+      requestMessages: [
+        { id: 'old-user', role: 'user', content: 'Read the PDF', attachments: [{ id: 'pdf-1', mimeType: 'application/pdf' }] },
+        { id: 'old-assistant', role: 'model', content: 'Summary' },
+        { id: 'user-1', role: 'user', content: 'Hello' },
+      ],
+    }));
+
+    expect(response).toMatchObject({ ok: true });
+    expect(runtimeMessages(mock, 'HERA_GENERATION_START')[0]).toMatchObject({ provider: 'openrouter' });
   });
 
   it('preserves custom titles and starred metadata when START carries an automatic title', async () => {

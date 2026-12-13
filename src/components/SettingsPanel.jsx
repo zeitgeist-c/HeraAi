@@ -24,6 +24,7 @@ import i18n from '../i18n'
 import { testKey } from '../lib/api'
 import { getKeys, addKey, removeKey, setPrimary, getRawKey, updateKeyMetadata } from '../lib/keyManager'
 import SyncPanel from './SyncPanel'
+import QuickCommandSettings from './QuickCommandSettings'
 
 
 const KEY_PROVIDERS = [
@@ -87,7 +88,7 @@ function friendlyTestMessage(t, errorType) {
   }
 }
 
-function SettingsPanel({ onSave, currentConfig, onClose, currentModel }) {
+function SettingsPanel({ onSave, currentConfig, onClose, currentModel, quickCommands, onQuickCommandsChange }) {
   const { t } = useTranslation()
   const [activeTab, setActiveTab] = useState('api')
 
@@ -690,6 +691,7 @@ function SettingsPanel({ onSave, currentConfig, onClose, currentModel }) {
                   className="min-h-[90px] w-full resize-y rounded-xl border border-input bg-background/60 px-3 py-2.5 text-xs leading-relaxed"
                 />
               </div>
+              <QuickCommandSettings commands={quickCommands} onChange={onQuickCommandsChange} />
             </div>
           )}
           {activeTab === 'sync' && <SyncPanel />}

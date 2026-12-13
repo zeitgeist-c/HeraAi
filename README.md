@@ -38,11 +38,17 @@ HeraAi lives in Chrome's Side Panel. It talks to Gemini, OpenRouter Free and Oll
 | **Streaming chat** | SSE for Gemini and OpenRouter, NDJSON for Ollama |
 | **Vision input** | images and PDF pages inline, plus screen-region capture |
 | **URL context** | reads a public page directly instead of scraping it |
+| **Ask about this page** | send selected text or the current page to the composer, then preview it and choose an action |
+| **Request context** | review attachments and URLs, and omit individual items or chat history for one request |
+| **Quick commands** | save and reuse prompts for text, images, or files on this device |
+| **Chat branches** | start an independent conversation from a message and return to the original |
+| **Inline sources** | open a research citation next to the claim and inspect the link or available excerpt |
 | **Tavily fallback** | web search plus page extraction when URL context cannot reach a page |
 | **Key rotation** | primary key or balanced rotation, with automatic failover, cooldown and retry timing |
 | **Model catalogue** | fetch the models your own keys can see and choose which appear in the chat picker |
 | **Local vault** | keys encrypted in IndexedDB on the device |
 | **Optional sync** | Google sign-in, end-to-end encrypted, through Firebase/Firestore |
+| **Backup and sync status** | see the last successful sync, queued operations, and backup preparation time, then preview a backup before restoring |
 | **Interface** | 13 languages, light / dark / system |
 
 ---

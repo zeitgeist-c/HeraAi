@@ -7,6 +7,18 @@
       "sync": "クラウド"
     },
     "sync": {
+      "backup_prepared": "暗号化バックアップを準備しました。",
+      "last_backup_prepared": "最後に準備したバックアップ",
+      "pending_device": "この端末で保留中の処理",
+      "status_offline": "オフライン",
+      "backup_scope": "暗号化バックアップにはチャット、設定、統計、API キーが含まれます。添付ファイルのメタデータも含まれます。ファイルの内容はこの端末に残ります。",
+      "backup_preview": "バックアップのプレビュー",
+      "backup_counts": "チャット：{{sessions}} · キーグループ：{{apiKeyPools}} · 設定：{{settings}}",
+      "backup_replace_notice": "復元すると、この端末のチャットがバックアップ内のチャットに置き換わります。",
+      "confirm_restore": "このバックアップを復元",
+      "restore_local_complete": "この端末にバックアップを復元しました。",
+      "restore_cloud_complete": "クラウド同期が完了しました。",
+      "restore_cloud_pending": "クラウド同期は保留中です。バックアップを復元し直さずに同期を再試行できます。",
       "title": "Google アカウントで共有",
       "description": "同じ Google アカウントのブラウザ間で、設定、チャット、統計、暗号化された API キーを同期します。ファイル添付はデバイスに残ります。",
       "sign_in": "Google でサインイン",
@@ -136,6 +148,8 @@
       "save_failed": "設定を保存できませんでした。ブラウザのストレージが満杯の可能性があります。"
     },
     "keys": {
+      "cooldown_remaining": "待機時間: {{seconds}} 秒",
+      "cooldown_remaining_min": "待機時間: {{minutes}} 分",
       "title": "API キー",
       "gemini_section": "Gemini API キー",
       "openrouter_section": "OpenRouter API キー",
@@ -209,6 +223,53 @@
     }
   },
   "chat": {
+    "composer_context": {
+      "page": "このページについて質問",
+      "remove_page": "ページのコンテキストを削除",
+      "selection_truncated": "選択した範囲の先頭部分だけが送信されます。",
+      "explain": "説明",
+      "summarize": "要約",
+      "translate": "翻訳",
+      "question": "質問する",
+      "context": "リクエストのコンテキスト",
+      "omit": "このリクエストから{{item}}を除外",
+      "history": "チャット履歴を含める",
+      "clear_command": "準備したコマンドを取り消す",
+      "restore_omitted": "除外した項目を戻す",
+      "default_prompt": "選択したテキストの内容を分かりやすく教えてください。",
+      "explain_prompt": "選択した内容を説明してください。",
+      "summarize_prompt": "選択した内容を要約してください。",
+      "translate_prompt": "選択した内容を現在の表示言語に翻訳してください。",
+      "selection_label": "選択したテキスト",
+      "reference_instruction": "以下の選択内容を引用された参考資料として使用してください。"
+    },
+    "quick_commands": {
+      "title": "クイックコマンド",
+      "incompatible": "先に対応する入力を追加してください。",
+      "edit": "編集",
+      "up": "上に移動",
+      "down": "下に移動",
+      "delete": "削除",
+      "name": "コマンド名",
+      "prompt": "コマンドの指示",
+      "inputs": "対応する入力",
+      "text": "テキスト",
+      "image": "画像",
+      "file": "ファイル",
+      "save_changes": "変更を保存",
+      "add": "コマンドを追加",
+      "write_error": "コマンドを保存できませんでした。",
+      "quick_command_invalid": "名前と指示を入力し、入力の種類を少なくとも1つ選択してください。",
+      "quick_command_missing": "このコマンドは存在しません。",
+      "quick_command_limit": "コマンドの数が上限に達しました。"
+    },
+    "branch": {
+      "open": "新しい分岐を開く",
+      "source": "元のチャットを開く",
+      "title": "{{title}} — 分岐",
+      "error": "チャットの分岐を作成できませんでした。"
+    },
+    "voice_live": "ライブ",
     "placeholder": "HeraAi に何でも聞いてください…",
     "ai_disclaimer": "AI は間違いを起こすことがあります。\n重要な情報は必ず確認してください。",
     "attachment": "添付ファイル",
@@ -363,6 +424,8 @@
       "nemotron_3_super": "Nemotron 3 Super"
     },
     "sources_label": "ソース",
+    "source_reference": "出典 {{number}}",
+    "source_excerpt": "取得したテキストの抜粋",
     "status": {
       "thinking": "考えています…",
       "selecting_model": "考えています… モデルを選択中",

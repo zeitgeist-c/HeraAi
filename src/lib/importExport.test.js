@@ -14,6 +14,23 @@ describe('session import and export', () => {
     vi.restoreAllMocks()
   })
 
+  it('round-trips research sources and includes the source mapping in Markdown', async () => {
+    const createObjectURL = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:hera-export')
+    vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => undefined)
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined)
+    const validSource = { index: 1, url: 'https://example.com/report', title: 'Report', excerpt: 'Source text' }
+    const session = {
+      id: 'with-sources', title: 'Saved research', messages: [{
+        role: 'model', content: 'Summary [1].', sources: [validSource, { index: 2, url: 'file:///tmp/note' }],
+      }],
+    }
+    exportSessions([session])
+    const file = new File([await readBlob(createObjectURL.mock.calls[0][0])], 'export.json')
+    const [restored] = await importSessions(file)
+    expect(restored.messages[0].sources).toEqual([validSource])
+    expect(sessionToMarkdown(restored)).toContain('Summary [1].\n\n- \\[1\\] Report — <https://example.com/report>')
+  })
+
   it('exports version 2.3 metadata and provider provenance without attachment payloads', async () => {
     const createObjectURL = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:hera-export')
     vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => undefined)
@@ -91,6 +108,24 @@ describe('session import and export', () => {
         ],
       }],
     })
+  })
+
+  it('round trips branch lineage and message links without requiring the parent session', async () => {
+    const createObjectURL = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:branch-export')
+    vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => undefined)
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined)
+    const branch = {
+      id: 'branch-session', title: 'New research branch', syncPolicy: 'local_only',
+      branchFrom: { sessionId: 'missing-parent', messageId: 'parent-message' },
+      messages: [
+        { id: 'branch-question', role: 'user', content: 'Question', retryOfMessageId: 'earlier-question' },
+        { id: 'branch-answer', role: 'model', content: 'Answer', status: 'done', userMessageId: 'branch-question', requestId: 'branch-request' },
+      ],
+    }
+
+    exportSessions([branch])
+    const blob = createObjectURL.mock.calls[0][0]
+    await expect(importSessions(new File([await readBlob(blob)], 'branch.json'))).resolves.toMatchObject([branch])
   })
 
   it('defaults metadata from version 1.0 exports to false', async () => {

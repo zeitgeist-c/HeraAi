@@ -7,6 +7,18 @@
       "sync": "Cloud"
     },
     "sync": {
+      "backup_prepared": "La sauvegarde chiffrée est prête.",
+      "last_backup_prepared": "Dernière sauvegarde préparée",
+      "pending_device": "Opérations en attente sur cet appareil",
+      "status_offline": "Hors ligne",
+      "backup_scope": "Les sauvegardes chiffrées contiennent les conversations, les paramètres, les statistiques et les clés d’API. Les métadonnées des pièces jointes sont incluses. Le contenu des fichiers reste sur cet appareil.",
+      "backup_preview": "Aperçu de la sauvegarde",
+      "backup_counts": "Conversations : {{sessions}} · Groupes de clés : {{apiKeyPools}} · Paramètres : {{settings}}",
+      "backup_replace_notice": "La restauration remplace les conversations de cet appareil par celles de la sauvegarde.",
+      "confirm_restore": "Restaurer cette sauvegarde",
+      "restore_local_complete": "La sauvegarde a été restaurée sur cet appareil.",
+      "restore_cloud_complete": "La synchronisation dans le cloud est terminée.",
+      "restore_cloud_pending": "La synchronisation dans le cloud est en attente. Vous pouvez la relancer sans restaurer de nouveau la sauvegarde.",
       "title": "Partagez via votre compte Google",
       "description": "Synchronisez les paramètres, les conversations, les statistiques et les clés API chiffrées entre les navigateurs d'un même compte Google. Les pièces jointes restent sur l'appareil.",
       "sign_in": "Se connecter avec Google",
@@ -136,6 +148,8 @@
       "save_failed": "Les paramètres n'ont pas pu être enregistrés : le stockage du navigateur est peut-être plein."
     },
     "keys": {
+      "cooldown_remaining": "Attente : {{seconds}} s",
+      "cooldown_remaining_min": "Attente : {{minutes}} min",
       "title": "Clés API",
       "gemini_section": "Clés API Gemini",
       "openrouter_section": "Clés API OpenRouter",
@@ -209,6 +223,53 @@
     }
   },
   "chat": {
+    "composer_context": {
+      "page": "Poser une question sur cette page",
+      "remove_page": "Retirer le contexte de la page",
+      "selection_truncated": "Seul le début de la sélection sera envoyé.",
+      "explain": "Expliquer",
+      "summarize": "Résumer",
+      "translate": "Traduire",
+      "question": "Poser une question",
+      "context": "Contexte de la demande",
+      "omit": "Exclure {{item}} de cette demande",
+      "history": "Inclure l’historique de la conversation",
+      "clear_command": "Retirer la commande préparée",
+      "restore_omitted": "Réintégrer les éléments exclus",
+      "default_prompt": "Aide-moi à comprendre le texte sélectionné.",
+      "explain_prompt": "Explique le contenu sélectionné.",
+      "summarize_prompt": "Résume le contenu sélectionné.",
+      "translate_prompt": "Traduis le contenu sélectionné dans la langue actuelle de l’interface.",
+      "selection_label": "Texte sélectionné",
+      "reference_instruction": "Utilise les sélections ci-dessous comme des citations de référence."
+    },
+    "quick_commands": {
+      "title": "Commandes rapides",
+      "incompatible": "Ajoutez d’abord une entrée compatible.",
+      "edit": "Modifier",
+      "up": "Déplacer vers le haut",
+      "down": "Déplacer vers le bas",
+      "delete": "Supprimer",
+      "name": "Nom de la commande",
+      "prompt": "Consigne de la commande",
+      "inputs": "Entrées compatibles",
+      "text": "Texte",
+      "image": "Image",
+      "file": "Fichier",
+      "save_changes": "Enregistrer les modifications",
+      "add": "Ajouter une commande",
+      "write_error": "Impossible d’enregistrer la commande.",
+      "quick_command_invalid": "Saisissez un nom, une consigne et au moins un type d’entrée.",
+      "quick_command_missing": "Cette commande n’existe plus.",
+      "quick_command_limit": "La liste des commandes est pleine."
+    },
+    "branch": {
+      "open": "Ouvrir une nouvelle branche",
+      "source": "Ouvrir la conversation d’origine",
+      "title": "{{title}} — branche",
+      "error": "Impossible de créer la branche de la conversation."
+    },
+    "voice_live": "EN DIRECT",
     "placeholder": "Demandez n'importe quoi à HeraAi…",
     "ai_disclaimer": "L'IA peut se tromper.\nVérifiez les informations importantes.",
     "attachment": "Pièce jointe",
@@ -363,6 +424,8 @@
       "nemotron_3_super": "Nemotron 3 Super"
     },
     "sources_label": "Sources",
+    "source_reference": "Source {{number}}",
+    "source_excerpt": "Extrait du texte récupéré",
     "status": {
       "thinking": "Réflexion…",
       "selecting_model": "Réflexion… Sélection d'un modèle",

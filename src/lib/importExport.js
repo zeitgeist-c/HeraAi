@@ -1,5 +1,7 @@
 import { getProviderForModel } from './models'
+import { normalizeBranchOrigin } from './chatBranch'
 import { getMessageDisplayContent } from './messageDisplay'
+import { normalizeResearchSources } from './researchSources'
 import { sanitizeRetiredModelMessages, sanitizeRetiredModelSessions } from './modelMigration'
 
 export const exportSessions = (sessions) => {
@@ -15,19 +17,26 @@ export const exportSessions = (sessions) => {
       syncPolicy: s.syncPolicy === 'local_only' ? 'local_only' : 'synced',
       updatedAt: s.updatedAt,
       ...(Number.isFinite(s.createdAt) ? { createdAt: s.createdAt } : {}),
+      ...(normalizeBranchOrigin(s.branchFrom) ? { branchFrom: normalizeBranchOrigin(s.branchFrom) } : {}),
       activeAttachmentIds: s.activeAttachmentIds || [],
       activeWebUrls: s.activeWebUrls || [],
       messages: s.messages.map(m => ({
         ...(typeof m.id === 'string' && m.id ? { id: m.id } : {}),
         role: m.role,
         content: m.content,
+        ...(m.userMessageId != null ? { userMessageId: m.userMessageId } : {}),
+        ...(m.retryOfMessageId != null ? { retryOfMessageId: m.retryOfMessageId } : {}),
+        ...(m.requestId != null ? { requestId: m.requestId } : {}),
+        ...(['done', 'completed', 'cancelled', 'cancelled_empty', 'error', 'interrupted'].includes(m.status) ? { status: m.status } : {}),
         ...(typeof m.displayContent === 'string' ? { displayContent: m.displayContent } : {}),
         ...(typeof m.model === 'string' && m.model ? { model: m.model } : {}),
         ...(typeof m.provider === 'string' && m.provider ? { provider: m.provider } : {}),
         ...(typeof m.resolvedModel === 'string' && m.resolvedModel ? { resolvedModel: m.resolvedModel } : {}),
         ...(typeof m.mode === 'string' ? { mode: m.mode } : {}),
         ...(Array.isArray(m.webUrls) ? { webUrls: m.webUrls } : {}),
+        ...(m.contextHistoryIncluded === false ? { contextHistoryIncluded: false } : {}),
         ...(Array.isArray(m.displayWebUrls) ? { displayWebUrls: m.displayWebUrls } : {}),
+        ...(Array.isArray(m.sources) ? { sources: normalizeResearchSources(m.sources) } : {}),
         ...(Array.isArray(m.displayAttachmentIds) ? { displayAttachmentIds: m.displayAttachmentIds } : {}),
         attachments: m.attachments ? m.attachments.map(a => ({
           id: a.id,
@@ -69,6 +78,15 @@ export function sessionToMarkdown(session) {
     for (const attachment of attachments) {
       if (attachment?.name) lines.push(`- Ek: ${attachment.name}`)
     }
+    const sources = normalizeResearchSources(message.sources)
+    if (sources.length) {
+      if (lines[lines.length - 1] !== '') lines.push('')
+      for (const source of sources) {
+        const marker = source.index ? `\\[${source.index}\\] ` : ''
+        const title = source.title.replace(/\s+/g, ' ').replace(/[\\`*_{}[\]()<>]/g, '\\$&')
+        lines.push(`- ${marker}${title} — <${source.url}>`)
+      }
+    }
     if (lines[lines.length - 1] !== '') lines.push('')
   }
   return `${lines.join('\n').trim()}\n`
@@ -107,6 +125,7 @@ export const importSessions = (file) => {
           syncPolicy: s.syncPolicy === 'local_only' ? 'local_only' : 'synced',
           updatedAt: s.updatedAt || Date.now(),
           ...(Number.isFinite(s.createdAt) ? { createdAt: s.createdAt } : {}),
+          ...(normalizeBranchOrigin(s.branchFrom) ? { branchFrom: normalizeBranchOrigin(s.branchFrom) } : {}),
           activeAttachmentIds: Array.isArray(s.activeAttachmentIds) ? s.activeAttachmentIds : [],
           activeWebUrls: Array.isArray(s.activeWebUrls) ? s.activeWebUrls : [],
           messages: sanitizeRetiredModelMessages(s.messages || []).messages.map((message, messageIndex) => ({
@@ -115,6 +134,7 @@ export const importSessions = (file) => {
               ? message.id
               : `imported-${Date.now().toString(36)}-${sessionIndex}-${messageIndex}`,
             content: typeof message?.content === 'string' ? message.content : '',
+            ...(Array.isArray(message.sources) ? { sources: normalizeResearchSources(message.sources) } : {}),
             ...(message.model && !message.provider
               ? { provider: getProviderForModel(message.model) }
               : {}),

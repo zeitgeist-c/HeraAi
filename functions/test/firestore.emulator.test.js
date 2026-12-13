@@ -44,6 +44,22 @@ run('real SDK stores setup, device envelope, versioned entity and server timesta
   assert.equal((await call(uid, 'pullEntities', { cursor })).result.documents.length, 0)
   assert.deepEqual((await call(uid, 'pushEntities', { documents: [{ opaqueEntityId: 'session1', document }] })).result.applied, [])
 })
+run('concurrent first setup commits exactly one matching account and device', async () => {
+  const uid = 'first-device-race'
+  const setups = ['a', 'b'].map(id => ({
+    account: { schemaVersion: 1, recoveryEnvelope: { nonce: 'n', ciphertext: id } },
+    device: { deviceId: id, deviceMasterKeyEnvelope: { nonce: 'n', ciphertext: id } },
+  }))
+  const results = await Promise.allSettled(setups.map(args => call(uid, 'createAccountWithDevice', args)))
+  assert.equal(results.filter(result => result.status === 'fulfilled').length, 1)
+  assert.match(results.find(result => result.status === 'rejected').reason.message, /sync_account_exists/)
+  const account = (await call(uid, 'getAccountRoot')).result
+  const devices = (await call(uid, 'listDevices')).result
+  assert.equal(devices.length, 1)
+  assert.equal(devices[0].deviceId, account.recoveryEnvelope.ciphertext)
+  assert.equal(devices[0].deviceMasterKeyEnvelope.ciphertext, account.recoveryEnvelope.ciphertext)
+})
+
 run('real SDK handles encrypted chunk paging and refuses to delete the live revision', async () => {
   const uid = 'chunk-user'
   for (let index = 0; index < 2; index += 1) await call(uid, 'setEntityChunks', { opaqueEntityId: 'session', revision: 'revision1', chunks: [{ index, nonce: 'n', ciphertext: 'cipher' }] })
