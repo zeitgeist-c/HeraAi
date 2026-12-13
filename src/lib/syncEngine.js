@@ -43,6 +43,7 @@ import {
   CLOUD_SCHEMA_VERSION,
 } from './syncModel'
 import { buildAad, decryptBytes, decryptJson, encryptBytes, encryptJson } from './syncCrypto'
+import { isRetiredSyncKey } from './syncContract'
 
 /** Lock name; a single sync cycle runs in only one context at a time. */
 export const SYNC_LEASE_NAME = 'sync'
@@ -216,7 +217,7 @@ export function createSyncEngine({
   /** Adds a change to the queue; the previous record for the same entity is updated. */
   async function enqueue({ storageKey, logicalId, op = QUEUE_OP.PUT, entityVersion, entityType }) {
     const tip = entityType || entityTypeForStorageKey(storageKey)
-    if (!tip) throw new Error('sync_entity_type_unknown')
+    if (!tip || isRetiredSyncKey(storageKey)) throw new Error('sync_entity_type_unknown')
     if (!logicalId && logicalId !== 0) throw new Error('sync_logical_id_missing')
     if (!entityVersion) throw new Error('sync_version_missing')
     const kayit = {
@@ -318,7 +319,10 @@ export function createSyncEngine({
   /** Steps 3-5: drains the queue. */
   async function gonderBekleyenler(uid, subkeys) {
     const ham = await idbGetAll(db, queueStore)
-    const kayitlar = coalesceQueue(ham)
+    const obsolete = ham.filter(record => isRetiredSyncKey(record.storageKey))
+    // Remove obsolete queue entries only. Their encrypted vault and cloud records are preserved.
+    if (obsolete.length > 0) await idbDeleteMatching(db, queueStore, obsolete)
+    const kayitlar = coalesceQueue(ham.filter(record => !isRetiredSyncKey(record.storageKey)))
     if (kayitlar.length === 0) return { pushed: 0, batches: 0 }
 
     let toplam = 0
@@ -404,6 +408,16 @@ export function createSyncEngine({
       throw new Error('sync_version_unsupported')
     }
     const entityType = uzak.entityType
+    const uzakSurum = parseEntityVersion(uzak.entityVersion)
+    if (!uzakSurum) throw new Error('sync_payload_invalid')
+
+    const yerelSurum = readLocalVersion
+      ? await readLocalVersion(entityType, uzak.opaqueEntityId)
+      : null
+    // An upgrade can replay remote history. A revision already applied here
+    // can have lost its old chunks since then; its payload is not needed again.
+    if (!isIncomingNewer(uzakSurum, yerelSurum)) return false
+
     const aad = buildAad({ ownerUid: uid, opaqueEntityId: uzak.opaqueEntityId, entityType })
     let yuk
     try {
@@ -441,14 +455,6 @@ export function createSyncEngine({
       if (error?.message === 'sync_chunk_incomplete') throw error
       throw new Error('sync_payload_invalid', { cause: error })
     }
-
-    const uzakSurum = parseEntityVersion(uzak.entityVersion)
-    if (!uzakSurum) throw new Error('sync_payload_invalid')
-
-    const yerelSurum = readLocalVersion
-      ? await readLocalVersion(entityType, uzak.opaqueEntityId)
-      : null
-    if (!isIncomingNewer(uzakSurum, yerelSurum)) return false
 
     if (uid !== getUid()) throw new Error('sync_signed_out')
     const silindi = uzak.deleted === true || entityType === 'tombstone'

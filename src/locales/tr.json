@@ -151,11 +151,9 @@
       "title": "API Anahtarları",
       "gemini_section": "Gemini API Anahtarları",
       "openrouter_section": "OpenRouter API Anahtarları",
-      "ollama_section": "Ollama (Görsel Desteklemez) API Anahtarları",
       "tavily_section": "Tavily Arama API Anahtarları",
       "gemini_key_link": "Gemini anahtarı oluştur",
       "openrouter_key_link": "OpenRouter anahtarı oluştur",
-      "ollama_key_link": "Ollama anahtarı oluştur",
       "tavily_key_link": "Tavily anahtarı oluştur",
       "add_placeholder": "API anahtarınızı yapıştırın...",
       "name_label": "Anahtar adı",
@@ -416,12 +414,7 @@
     "model_used": "Kullanılan model",
     "model_providers": {
       "gemini": "Gemini",
-      "openrouter": "OpenRouter",
-      "ollama": "Ollama"
-    },
-    "model_labels": {
-      "gpt_oss_120b": "GPT-OSS 120B",
-      "nemotron_3_super": "Nemotron 3 Super"
+      "openrouter": "OpenRouter"
     },
     "sources_label": "Kaynaklar",
     "source_reference": "Kaynak {{number}}",

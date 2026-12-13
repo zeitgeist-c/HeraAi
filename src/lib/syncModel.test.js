@@ -48,7 +48,7 @@ describe('syncModel belge yollari', () => {
     expect(entityTypeForStorageKey('theme')).toBe('setting')
     expect(entityTypeForStorageKey('sessions')).toBe('session')
     expect(entityTypeForStorageKey('geminiApiKeys')).toBe('api_key')
-    expect(entityTypeForStorageKey('ollamaApiKeys')).toBe('api_key')
+    expect(entityTypeForStorageKey('ollamaApiKeys')).toBeNull()
     expect(entityTypeForStorageKey('stats')).toBe('stats_day')
   })
 

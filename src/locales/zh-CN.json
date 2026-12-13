@@ -153,11 +153,9 @@
       "title": "API 密钥",
       "gemini_section": "Gemini API 密钥",
       "openrouter_section": "OpenRouter API 密钥",
-      "ollama_section": "Ollama（不支持图片）API 密钥",
       "tavily_section": "Tavily 搜索 API 密钥",
       "gemini_key_link": "创建 Gemini 密钥",
       "openrouter_key_link": "创建 OpenRouter 密钥",
-      "ollama_key_link": "创建 Ollama 密钥",
       "tavily_key_link": "创建 Tavily 密钥",
       "add_placeholder": "粘贴你的 API 密钥…",
       "name_label": "密钥名称",
@@ -416,12 +414,7 @@
     "model_used": "使用的模型",
     "model_providers": {
       "gemini": "Gemini",
-      "openrouter": "OpenRouter",
-      "ollama": "Ollama"
-    },
-    "model_labels": {
-      "gpt_oss_120b": "GPT-OSS 120B",
-      "nemotron_3_super": "Nemotron 3 Super"
+      "openrouter": "OpenRouter"
     },
     "sources_label": "来源",
     "source_reference": "来源 {{number}}",

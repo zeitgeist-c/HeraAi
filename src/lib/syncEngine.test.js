@@ -687,6 +687,40 @@ describe('çekim ve uygulama', () => {
     expect((await motor.readCursor()).serverUpdatedAt).toBe(200)
   })
 
+  it('skips an already applied chunk revision during replay and applies the next entity', async () => {
+    const historyVersion = { wallTimeMs: 1000, logicalCounter: 0, deviceId: 'cihaz-b' }
+    const engine = motorKur({
+      readLocalVersion: async (_type, id) => id === 'already-applied' ? historyVersion : null,
+    })
+    transport.getEntityChunks = vi.fn(async () => [])
+    await idbPut(db, VAULT_STORES.meta, {
+      id: 'syncPullCursor',
+      opaqueEntityId: 'already-applied',
+      serverUpdatedAt: 6000,
+    })
+    const aad = buildAad({ ownerUid: UID, opaqueEntityId: 'later', entityType: 'session' })
+    const encrypted = await encryptJson(subkeys.dataEncryptionKey, { id: 'later' }, aad)
+
+    transport.pullEntities.mockResolvedValueOnce({
+      documents: [
+        {
+          schemaVersion: 1, opaqueEntityId: 'already-applied', entityType: 'session',
+          entityVersion: historyVersion, chunkCount: 2, chunkRevision: 'old-revision', serverUpdatedAt: 6000,
+        },
+        {
+          ...encrypted, schemaVersion: 1, opaqueEntityId: 'later', entityType: 'session',
+          entityVersion: await surum(2000), serverUpdatedAt: 7000,
+        },
+      ],
+    })
+
+    await expect(engine.runOnce()).resolves.toMatchObject({ pulled: 2, applied: 1 })
+    expect(transport.pullEntities).toHaveBeenCalledWith(expect.objectContaining({ cursor: null }))
+    expect(transport.getEntityChunks).not.toHaveBeenCalled()
+    expect(uygulananlar.map(change => change.opaqueEntityId)).toEqual(['later'])
+    expect(await engine.readCursor()).toMatchObject({ opaqueEntityId: 'later', serverUpdatedAt: 7000 })
+  })
+
   it('eksik parcada yerel veriyi ve imleci degistirmez', async () => {
     const motor = motorKur()
     transport.getEntityChunks = vi.fn(async () => [{ index: 0, nonce: 'x', ciphertext: 'y' }])

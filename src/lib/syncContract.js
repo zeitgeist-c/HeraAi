@@ -70,7 +70,6 @@ const CONTRACT = {
   geminiApiKeys: { class: SYNC_CLASS.ENTITY, merge: MERGE_STRATEGY.ENTITY_UNION, tombstone: true, notes: 'ham anahtar şifreli taşınır' },
   tavilyApiKeys: { class: SYNC_CLASS.ENTITY, merge: MERGE_STRATEGY.ENTITY_UNION, tombstone: true },
   openRouterApiKeys: { class: SYNC_CLASS.ENTITY, merge: MERGE_STRATEGY.ENTITY_UNION, tombstone: true },
-  ollamaApiKeys: { class: SYNC_CLASS.ENTITY, merge: MERGE_STRATEGY.ENTITY_UNION, tombstone: true },
 
   // ---- Synced statistics ----
   stats: { class: SYNC_CLASS.STATS, merge: MERGE_STRATEGY.STATS_SUM, notes: 'recentFinalizedIds birleşim, lastActive max' },
@@ -93,6 +92,7 @@ const CONTRACT = {
   deviceCryptoKey: { class: SYNC_CLASS.LOCAL_ONLY, merge: MERGE_STRATEGY.NONE, notes: 'Cihaza özel sarma anahtarı' },
 
   // ---- Not synced (legacy/obsolete) ----
+  ollamaApiKeys: { class: SYNC_CLASS.EXCLUDED, merge: MERGE_STRATEGY.NONE, retired: true },
   chatHistory: { class: SYNC_CLASS.EXCLUDED, merge: MERGE_STRATEGY.NONE, notes: 'v1 kalıntısı; sessions içine göç edip silinir' },
 }
 
@@ -151,6 +151,11 @@ export function usesTombstone(key) {
 export function isSyncedKey(key) {
   const cls = classifyStorageKey(key)
   return cls === SYNC_CLASS.SETTING || cls === SYNC_CLASS.ENTITY || cls === SYNC_CLASS.STATS
+}
+
+/** A former sync key whose pending operations must stay off the wire. */
+export function isRetiredSyncKey(key) {
+  return CONTRACT[key]?.retired === true
 }
 
 /** Does the key stay on this device only? */

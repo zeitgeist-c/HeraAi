@@ -139,11 +139,9 @@
       "title": "API Keys",
       "gemini_section": "Gemini API Keys",
       "openrouter_section": "OpenRouter API Keys",
-      "ollama_section": "Ollama (No Image Support) API Keys",
       "tavily_section": "Tavily Search API Keys",
       "gemini_key_link": "Create a Gemini key",
       "openrouter_key_link": "Create an OpenRouter key",
-      "ollama_key_link": "Create an Ollama key",
       "tavily_key_link": "Create a Tavily key",
       "add_placeholder": "Paste your API key...",
       "name_label": "Key name",
@@ -358,12 +356,7 @@
     "model_used": "Model used",
     "model_providers": {
       "gemini": "Gemini",
-      "openrouter": "OpenRouter",
-      "ollama": "Ollama"
-    },
-    "model_labels": {
-      "gpt_oss_120b": "GPT-OSS 120B",
-      "nemotron_3_super": "Nemotron 3 Super"
+      "openrouter": "OpenRouter"
     },
     "sources_label": "Sources",
     "status": {

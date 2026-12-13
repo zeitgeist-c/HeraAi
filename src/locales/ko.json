@@ -153,11 +153,9 @@
       "title": "API 키",
       "gemini_section": "Gemini API 키",
       "openrouter_section": "OpenRouter API 키",
-      "ollama_section": "Ollama(이미지 미지원) API 키",
       "tavily_section": "Tavily 검색 API 키",
       "gemini_key_link": "Gemini 키 만들기",
       "openrouter_key_link": "OpenRouter 키 만들기",
-      "ollama_key_link": "Ollama 키 만들기",
       "tavily_key_link": "Tavily 키 만들기",
       "add_placeholder": "API 키를 붙여넣으세요...",
       "name_label": "키 이름",
@@ -416,12 +414,7 @@
     "model_used": "사용한 모델",
     "model_providers": {
       "gemini": "Gemini",
-      "openrouter": "OpenRouter",
-      "ollama": "Ollama"
-    },
-    "model_labels": {
-      "gpt_oss_120b": "GPT-OSS 120B",
-      "nemotron_3_super": "Nemotron 3 Super"
+      "openrouter": "OpenRouter"
     },
     "sources_label": "출처",
     "source_reference": "출처 {{number}}",

@@ -305,6 +305,7 @@ async function createRuntime() {
     }
     if (storageKey.endsWith('ApiKeys')) {
       const provider = storageKey.replace('ApiKeys', '').replace('openRouter', 'openrouter')
+      if (!PROVIDERS.includes(provider)) return null
       const metadata = (await vault.listKeys(provider)).find(item => item.id === logicalId)
       if (!metadata) return null
       const key = await vault.getRawKey(provider, logicalId)

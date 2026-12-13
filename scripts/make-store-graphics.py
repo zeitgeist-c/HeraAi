@@ -16,7 +16,7 @@ ARIAL_BOLD = 'C:/Windows/Fonts/arialbd.ttf'
 
 TITLE = 'HeraAi'
 TAGLINE = 'Yan panelde yapay zekâ asistanı'
-PROVIDERS = 'Gemini  •  OpenRouter  •  Ollama  •  Tavily'
+PROVIDERS = 'Gemini  •  OpenRouter  •  Tavily'
 
 
 def lerp(a, b, t):

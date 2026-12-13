@@ -153,11 +153,9 @@
       "title": "Chaves de API",
       "gemini_section": "Chaves de API do Gemini",
       "openrouter_section": "Chaves de API do OpenRouter",
-      "ollama_section": "Chaves de API do Ollama (sem suporte a imagens)",
       "tavily_section": "Chaves de API da busca Tavily",
       "gemini_key_link": "Criar uma chave do Gemini",
       "openrouter_key_link": "Criar uma chave do OpenRouter",
-      "ollama_key_link": "Criar uma chave do Ollama",
       "tavily_key_link": "Criar uma chave do Tavily",
       "add_placeholder": "Cole sua chave de API...",
       "name_label": "Nome da chave",
@@ -416,12 +414,7 @@
     "model_used": "Modelo usado",
     "model_providers": {
       "gemini": "Gemini",
-      "openrouter": "OpenRouter",
-      "ollama": "Ollama"
-    },
-    "model_labels": {
-      "gpt_oss_120b": "GPT-OSS 120B",
-      "nemotron_3_super": "Nemotron 3 Super"
+      "openrouter": "OpenRouter"
     },
     "sources_label": "Fontes",
     "source_reference": "Fonte {{number}}",

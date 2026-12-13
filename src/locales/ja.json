@@ -153,11 +153,9 @@
       "title": "API キー",
       "gemini_section": "Gemini API キー",
       "openrouter_section": "OpenRouter API キー",
-      "ollama_section": "Ollama(画像非対応)の API キー",
       "tavily_section": "Tavily 検索 API キー",
       "gemini_key_link": "Gemini キーを作成",
       "openrouter_key_link": "OpenRouter キーを作成",
-      "ollama_key_link": "Ollama キーを作成",
       "tavily_key_link": "Tavily キーを作成",
       "add_placeholder": "API キーを貼り付け…",
       "name_label": "キー名",
@@ -416,12 +414,7 @@
     "model_used": "使用モデル",
     "model_providers": {
       "gemini": "Gemini",
-      "openrouter": "OpenRouter",
-      "ollama": "Ollama"
-    },
-    "model_labels": {
-      "gpt_oss_120b": "GPT-OSS 120B",
-      "nemotron_3_super": "Nemotron 3 Super"
+      "openrouter": "OpenRouter"
     },
     "sources_label": "ソース",
     "source_reference": "出典 {{number}}",

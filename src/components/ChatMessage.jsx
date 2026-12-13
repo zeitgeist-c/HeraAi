@@ -407,7 +407,7 @@ const ChatMessage = ({
                 </span>
                 {showProvider && (
                   <span aria-hidden="true" className="shrink-0 text-[10px] text-muted-foreground">
-                    {t(`chat.model_providers.${model.provider}`)}
+                    {t(`chat.model_providers.${model.provider}`, { defaultValue: model.provider })}
                   </span>
                 )}
                 {isCurrentModel && (

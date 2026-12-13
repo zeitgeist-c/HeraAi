@@ -153,11 +153,9 @@
       "title": "API-sleutels",
       "gemini_section": "Gemini API-sleutels",
       "openrouter_section": "OpenRouter API-sleutels",
-      "ollama_section": "Ollama API-sleutels (geen afbeeldingsondersteuning)",
       "tavily_section": "Tavily API-sleutels",
       "gemini_key_link": "Gemini-sleutel aanmaken",
       "openrouter_key_link": "OpenRouter-sleutel aanmaken",
-      "ollama_key_link": "Ollama-sleutel aanmaken",
       "tavily_key_link": "Tavily-sleutel aanmaken",
       "add_placeholder": "Plak je API-sleutel...",
       "name_label": "Naam van sleutel",
@@ -416,12 +414,7 @@
     "model_used": "Gebruikt model",
     "model_providers": {
       "gemini": "Gemini",
-      "openrouter": "OpenRouter",
-      "ollama": "Ollama"
-    },
-    "model_labels": {
-      "gpt_oss_120b": "GPT-OSS 120B",
-      "nemotron_3_super": "Nemotron 3 Super"
+      "openrouter": "OpenRouter"
     },
     "sources_label": "Bronnen",
     "source_reference": "Bron {{number}}",

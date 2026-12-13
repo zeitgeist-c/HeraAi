@@ -268,7 +268,7 @@ describe('ChatMessage copy actions', () => {
         onRetry={vi.fn()}
         retryModels={[
           { key: 'openrouter:nemotron', modelId: 'nvidia/nemotron-3-super-120b-a12b:free', provider: 'openrouter', label: 'Nemotron 3 Super' },
-          { key: 'ollama:nemotron', modelId: 'nemotron-3-ultra', provider: 'ollama', label: 'Nemotron 3 Ultra' },
+          { key: 'gemini:nemotron', modelId: 'nemotron-3-ultra', provider: 'gemini', label: 'Nemotron 3 Ultra' },
           { key: 'openrouter:free', modelId: 'openrouter/free', provider: 'openrouter', label: 'Free' },
         ]}
         modelLabels={modelLabels}
@@ -282,7 +282,7 @@ describe('ChatMessage copy actions', () => {
       .filter(button => button.dataset.retryModel.includes('nemotron'))
     expect(nemotronRows).toHaveLength(2)
     expect(nemotronRows[0]).toHaveTextContent('OpenRouter')
-    expect(nemotronRows[1]).toHaveTextContent(/Ollama/)
+    expect(nemotronRows[1]).toHaveTextContent('Gemini')
     const freeRow = retryDialog.querySelector('[data-retry-model="openrouter/free"]')
     expect(freeRow).toHaveTextContent('OpenRouter')
   })

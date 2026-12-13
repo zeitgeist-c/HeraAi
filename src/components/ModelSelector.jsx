@@ -5,7 +5,6 @@ import { useTranslation } from 'react-i18next'
 const PROVIDER_DOT = {
   gemini: 'bg-emerald-500',
   openrouter: 'bg-violet-500',
-  ollama: 'bg-amber-500',
 }
 
 function ModelSelector({ selectedModel, selectedProvider: providerSelection, models, modelLabels, onModelChange }) {
@@ -13,7 +12,7 @@ function ModelSelector({ selectedModel, selectedProvider: providerSelection, mod
   const normalizedModels = (models || []).map(model => typeof model === 'string'
     ? { modelId: model, provider: 'gemini', label: modelLabels[model] || model }
     : model)
-  const providerOrder = ['gemini', 'openrouter', 'ollama']
+  const providerOrder = ['gemini', 'openrouter']
   const groupedModels = providerOrder
     .map(provider => ({
       provider,

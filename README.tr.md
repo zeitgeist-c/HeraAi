@@ -4,7 +4,7 @@
 
 **Anahtarın olan bütün modeller, okuduğun sayfanın yanındaki panelde.**
 
-HeraAi Chrome Yan Panel'de yaşar. Gemini, OpenRouter Free ve Ollama Cloud ile sohbet eder, Tavily ile web araştırması yapar, ekrandan bir alan kırpar, dosya ekler ve sesli girdi alır. API anahtarları cihazda şifreli bir IndexedDB kasasında tutulur. İsteğe bağlı Google girişi, uçtan uca şifrelenmiş verileri Firebase/Firestore üzerinden eşitler.
+HeraAi Chrome Yan Panel'de yaşar. Gemini ve OpenRouter Free ile sohbet eder, Tavily ile web araştırması yapar, ekrandan bir alan kırpar, dosya ekler ve sesli girdi alır. API anahtarları cihazda şifreli bir IndexedDB kasasında tutulur. İsteğe bağlı Google girişi, uçtan uca şifrelenmiş verileri Firebase/Firestore üzerinden eşitler.
 
 ![HeraAi · Sohbet](./docs/screenshots/00-ana-sohbet.png)
 
@@ -35,8 +35,8 @@ HeraAi Chrome Yan Panel'de yaşar. Gemini, OpenRouter Free ve Ollama Cloud ile s
 | Yetenek | Ayrıntı |
 |---|---|
 | **Yan panel** | okuduğun sayfanın yanında açık kalır; sayfayı kapatmaz |
-| **Üç sağlayıcı** | Gemini (5 model), OpenRouter Free (3 model), Ollama Cloud (GPT-OSS 120B, Nemotron 3 Super, Gemma 4 31B) |
-| **Akan sohbet** | Gemini ve OpenRouter'da SSE, Ollama'da NDJSON |
+| **İki sağlayıcı** | Gemini (3 model), OpenRouter Free (3 model) |
+| **Akan sohbet** | Gemini ve OpenRouter'da SSE |
 | **Görsel girdi** | görseller ve PDF sayfaları satır içi, ayrıca ekran alanı yakalama |
 | **URL Context** | herkese açık bir sayfayı kazımak yerine doğrudan okur |
 | **Tavily yedeği** | URL Context sayfaya ulaşamadığında web arama ve sayfa çıkarma |
@@ -67,7 +67,7 @@ Panel bilerek dar: tek sütun, tek yazı alanı, yer için yarışan yan çubuk 
 
 ![Kurulum · API anahtarları](./docs/screenshots/01-kurulum-api.png)
 
-İlk açılış anahtar ister, sağlayıcı başına bir satır: **Gemini**, **OpenRouter**, **Ollama (görsel desteklemez)**, **Tavily arama**.
+İlk açılış anahtar ister, sağlayıcı başına bir satır: **Gemini**, **OpenRouter**, **Tavily arama**.
 
 Her satır kaç anahtar kayıtlı olduğunu gösterir (ekleyene kadar `0`) ve sağlayıcı başına birden çok anahtar kabul eder. `Kaydet ve Devam Et` kaydeder ve devam eder.
 
@@ -93,7 +93,7 @@ Başlıktan açılan *daha fazla* menüsü:
 
 ![Model seçici](./docs/screenshots/03-model-secici.png)
 
-Alttaki rozet seçiciyi açar. Modeller sağlayıcıya göre gruplanır — önce `GEMINI`, sonra `OPENROUTER`, sonra `OLLAMA` — ve her giriş model adını ve görsel kabul edip etmediğini (kamera simgesi) gösterir.
+Alttaki rozet seçiciyi açar. Modeller sağlayıcıya göre gruplanır — önce `GEMINI`, sonra `OPENROUTER` — ve her giriş model adını ve görsel kabul edip etmediğini (kamera simgesi) gösterir.
 
 Model seçmek sonraki mesaj için etkin sağlayıcıyı değiştirir. Seçici yalnız *Modellerim*'de açtığın modelleri listeler, bu yüzden kısa kalır.
 
@@ -125,9 +125,8 @@ Listenin üstündeki not dürüst: *"Listeye girmesi erişim veya ücretsiz kull
 
 | Sağlayıcı | Modeller | Akış | Görsel |
 |---|---|---|---|
-| **Gemini** | 5 (3.1 Flash Lite → 3.8 Flash) | SSE | evet, görsel ve PDF sayfası |
-| **OpenRouter Free** | 2 | SSE | evet |
-| **Ollama Cloud** | GPT-OSS 120B, Nemotron 3 Super, Gemma 4 31B | NDJSON | hayır |
+| **Gemini** | 3 (3.5 Flash Lite → 4 Hydrogen) | SSE | evet, görsel ve PDF sayfası |
+| **OpenRouter Free** | 3 | SSE | evet, seçili modeller |
 
 Ayrıca **Tavily**: URL Context bir sayfaya ulaşamadığında web arama ve sayfa çıkarma.
 
@@ -168,7 +167,6 @@ npx vitest run
 
 ## Bilinen sınırlar
 
-- **Ollama görsel desteklemez** — Kurulum'da böyle işaretlidir ve yazı alanının görsel araçları onun için sunulmaz.
 - Ücretsiz modeller hız sınırlıdır ve kullanılabilirlikleri değişir; katalog bir anlık görüntüdür, vaat değil.
 - İsteğe bağlı bulut canlı bir Firebase projesi ister; ücretsiz katmanın ötesi için faturalandırma gerekir. Yerel yol ikisini de istemez.
 - Eşitleme uçtan uca şifreli olduğu için kaybolan bir parola sunucu tarafından kurtarılamaz.

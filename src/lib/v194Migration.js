@@ -14,8 +14,14 @@ export const LEGACY_STORAGE_KEYS = Object.freeze({
   gemini: 'geminiApiKeys',
   tavily: 'tavilyApiKeys',
   openrouter: 'openRouterApiKeys',
-  ollama: 'ollamaApiKeys',
 })
+
+/**
+ * Retired provider fields a pre-vault profile may still carry. The migration
+ * removes these plaintext fields without ever importing them: the provider
+ * no longer exists, so its keys must not become usable again.
+ */
+export const RETIRED_LEGACY_STORAGE_KEYS = Object.freeze(['ollamaApiKeys'])
 
 /** Rollback safety: a copy of the plaintext keys before they are deleted. */
 export const BACKUP_STORAGE_KEY = 'apiKeys_v194_backup'
@@ -110,13 +116,15 @@ export async function readBackup(storage) {
 export async function migrateLegacyKeys({ storage, vault, now = Date.now() }) {
   if (await hasCompletedMigration(storage)) {
     // 1.10.1 clears the plaintext rollback copy 1.10.0 left behind.
-    await storage.remove([BACKUP_STORAGE_KEY])
+    await storage.remove([BACKUP_STORAGE_KEY, ...RETIRED_LEGACY_STORAGE_KEYS])
     return { migrated: 0, skipped: 0, backupWritten: false, verified: 0, reason: 'already_migrated' }
   }
   const legacy = await readLegacyKeys(storage)
   const plan = buildMigrationPlan(legacy)
 
   if (plan.total === 0) {
+    // Retired provider plaintext must not outlive the migration either.
+    await storage.remove(RETIRED_LEGACY_STORAGE_KEYS)
     await storage.set({ [MIGRATION_FLAG]: now })
     return { migrated: 0, skipped: 0, backupWritten: false, verified: 0, reason: 'nothing_to_migrate' }
   }
@@ -178,7 +186,7 @@ export async function migrateLegacyKeys({ storage, vault, now = Date.now() }) {
   // 5) Verification passed: the plaintext fields and the temporary rollback
   // copy are
   // cleared. No unencrypted API key is left in persistent storage.
-  await storage.remove([...Object.values(LEGACY_STORAGE_KEYS), BACKUP_STORAGE_KEY])
+  await storage.remove([...Object.values(LEGACY_STORAGE_KEYS), ...RETIRED_LEGACY_STORAGE_KEYS, BACKUP_STORAGE_KEY])
   await storage.set({ [MIGRATION_FLAG]: now })
 
   return { migrated, skipped, backupWritten: true, verified: yazilanlar.length }

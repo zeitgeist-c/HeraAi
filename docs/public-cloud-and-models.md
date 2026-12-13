@@ -4,7 +4,7 @@ Status: 1.12.0 local implementation; gateway and gateway-only rules are NOT depl
 
 ## Milestones
 
-1. Discover Gemini/OpenRouter/Ollama models using each user's own stored keys. Cache metadata and key IDs only. Enable models explicitly, keep provider+model identity, constrain fallback to enabled models. Test discovery, pagination, key isolation, settings and chat selection.
+1. Discover Gemini/OpenRouter models using each user's own stored keys. Cache metadata and key IDs only. Enable models explicitly, keep provider+model identity, constrain fallback to enabled models. Test discovery, pagination, key isolation, settings and chat selection.
 2. Route every cloud data operation through an authenticated Cloud Functions gateway. Default deny direct Firestore access in the separate public deployment configuration. Atomically enforce daily per-account requests, operations, transfer, sync runs, total storage and device count. Owner role comes from a server-side UID document and bypasses product quotas, including the general-user pool. Technical request limits still apply.
 3. Run regression suite, lint, build, gateway integration and authorization checks. Commit only scoped files. A source build is not evidence of deployed quota enforcement.
 
@@ -20,7 +20,7 @@ Cloud Functions production deployment needs Blaze and explicit deployment author
 
 ## Model semantics
 
-Catalog visibility is not a successful generation test and never implies free access. Newly discovered models are disabled until selected. Failed refresh preserves the last catalog for that provider; removed keys must not be used. Unknown modalities are conservative. Gemini/Ollama price metadata is not guessed. Tavily remains a search integration. Shared cloud stores encrypted data; API keys are never sent to the quota gateway in plaintext.
+Catalog visibility is not a successful generation test and never implies free access. Newly discovered models are disabled until selected. Failed refresh preserves the last catalog for that provider; removed keys must not be used. Unknown modalities are conservative. Gemini price metadata is not guessed. Tavily remains a search integration. Shared cloud stores encrypted data; API keys are never sent to the quota gateway in plaintext.
 
 ## Verified on 2026-10-25
 

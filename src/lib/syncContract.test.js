@@ -102,7 +102,7 @@ describe('syncContract sınıflandırması', () => {
     ['systemInstructionDefaultVersion', SYNC_CLASS.SETTING],
     ['sessions', SYNC_CLASS.ENTITY],
     ['geminiApiKeys', SYNC_CLASS.ENTITY],
-    ['ollamaApiKeys', SYNC_CLASS.ENTITY],
+    ['ollamaApiKeys', SYNC_CLASS.EXCLUDED],
     ['stats', SYNC_CLASS.STATS],
     ['activeSessionId', SYNC_CLASS.LOCAL_ONLY],
     ['selectedText', SYNC_CLASS.LOCAL_ONLY],

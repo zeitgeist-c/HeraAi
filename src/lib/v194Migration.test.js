@@ -6,6 +6,7 @@ import {
   BACKUP_STORAGE_KEY,
   LEGACY_STORAGE_KEYS,
   MIGRATION_FLAG,
+  RETIRED_LEGACY_STORAGE_KEYS,
   buildMigrationPlan,
   countBackupKeys,
   hasCompletedMigration,
@@ -181,6 +182,36 @@ describe('v194Migration goc akisi', () => {
 
     const yedek = await readBackup(storage)
     expect(yedek).toBeNull()
+  })
+
+  it('emekli saglayicinin duz metin alanini ice aktarmadan temizler', async () => {
+    const storage = bellekStorage({
+      ...ornekVeri(),
+      [RETIRED_LEGACY_STORAGE_KEYS[0]]: [{ id: 'o1', key: 'ollama-ref-1234567890' }],
+    })
+    const { vault } = await kasaKur()
+
+    const sonuc = await migrateLegacyKeys({ storage, vault, now: 777 })
+
+    expect(sonuc.migrated).toBe(3)
+    for (const alan of RETIRED_LEGACY_STORAGE_KEYS) {
+      expect(storage.veri[alan]).toBeUndefined()
+    }
+    expect((await vault.resolveKeysForRequest('gemini')).keys).toHaveLength(2)
+  })
+
+  it('yalniz emekli saglayici anahtari varsa hicbir sey ice aktarmadan temizler', async () => {
+    const storage = bellekStorage({
+      [LEGACY_STORAGE_KEYS.gemini]: [],
+      [RETIRED_LEGACY_STORAGE_KEYS[0]]: [{ id: 'o1', key: 'ollama-ref-1234567890' }],
+    })
+    const { vault } = await kasaKur()
+
+    const sonuc = await migrateLegacyKeys({ storage, vault, now: 777 })
+
+    expect(sonuc).toMatchObject({ migrated: 0, reason: 'nothing_to_migrate' })
+    expect(storage.veri[RETIRED_LEGACY_STORAGE_KEYS[0]]).toBeUndefined()
+    expect(storage.veri[BACKUP_STORAGE_KEY]).toBeUndefined()
   })
 })
 

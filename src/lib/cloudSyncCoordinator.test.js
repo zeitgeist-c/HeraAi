@@ -66,6 +66,8 @@ import {
 } from './syncCrypto'
 import { buildEntityDocument, createEntityVersion, deriveOpaqueId } from './syncModel'
 import { createKeyVault, loadOrCreateDeviceKey, openVaultDatabase } from './keyVault'
+import { idbGet, idbPut, VAULT_STORES } from './idb'
+import { queueId, QUEUE_OP } from './syncEngine'
 
 const storage = {}
 
@@ -528,6 +530,48 @@ describe('eşitlemede aynı anahtarın iki cihazda ayrı kimliklerle eklenmesi',
       .flatMap(([arg]) => arg.documents || [])
       .map(item => item.document)
     expect(gonderilenler.some(item => item.entityType === 'api_key' && item.deleted !== true)).toBe(true)
+  })
+})
+
+describe('upgrade with retired provider operations', () => {
+  it('drains an 87-entry queue with retired Ollama operations without deleting local keys or cloud entries', async () => {
+    cloud.account = null
+    cloud.devices.clear()
+    storage.sessions = []
+    await initializeCloudSync()
+    transport.pushEntities.mockClear()
+
+    const db = await openVaultDatabase()
+    const legacyKey = { id: 'ollama:retained-key', provider: 'ollama', note: 'retained legacy vault record' }
+    try {
+      await idbPut(db, VAULT_STORES.keys, legacyKey)
+      const sessions = Array.from({ length: 85 }, (_, index) => ({
+        id: `pending-chat-${index}`, title: 'Pending chat', messages: [],
+      }))
+      storage.sessions = sessions
+      const entries = [
+        { storageKey: 'ollamaApiKeys', logicalId: legacyKey.id, op: QUEUE_OP.PUT, entityType: 'api_key' },
+        { storageKey: 'ollamaApiKeys', logicalId: 'ollama:deleted-elsewhere', op: QUEUE_OP.DELETE, entityType: 'api_key' },
+        ...sessions.map(session => ({
+          storageKey: 'sessions', logicalId: session.id, op: QUEUE_OP.PUT, entityType: 'session',
+        })),
+      ]
+      await Promise.all(entries.map(entry => idbPut(db, VAULT_STORES.syncQueue, {
+        ...entry,
+        id: queueId(entry.storageKey, entry.logicalId),
+        entityVersion: createEntityVersion({ wallTimeMs: Date.now(), deviceId: 'old-profile' }),
+      })))
+      expect((await getCloudSyncStatus()).pending).toBe(87)
+
+      await expect(runCloudSync()).resolves.toMatchObject({ pushed: 85 })
+      expect((await getCloudSyncStatus())).toMatchObject({ pending: 0, lastErrorCode: null })
+      expect(transport.pushEntities.mock.calls.flatMap(([input]) => input.documents)
+        .every(item => item.document.entityType === 'session' && !item.document.deleted)).toBe(true)
+      expect(await idbGet(db, VAULT_STORES.keys, legacyKey.id)).toEqual(legacyKey)
+      expect(storage.sessions).toBe(sessions)
+    } finally {
+      db.close()
+    }
   })
 })
 

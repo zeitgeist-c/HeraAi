@@ -5,6 +5,20 @@ import manifest from '../../manifest.json';
 
 export const CHANGELOG = Object.freeze([
 {
+  version: '1.12.13',
+  date: '2026-12-13',
+  changes: {
+    tr: [
+      'Eski Ollama anahtarları artık eşitlemeyi durdurmuyor: kuyruktaki emekli işlemler atlanır, geçerli kayıtlar sorunsuz eşitlenir, bulutta silme oluşmaz ve kasadaki eski kayıtlar korunur',
+      'Ollama kalıntıları temizlendi: model seçicideki sağlayıcı izi, kurulum çevirileri ve ölü etiketler kaldırıldı; paket adı ve sürüm kapıları korunur',
+    ],
+    en: [
+      'Retired Ollama keys no longer stall sync: queued retired operations are skipped, valid records sync normally, no cloud deletion is created, and local vault records are kept',
+      'Ollama leftovers removed: provider traces in the model picker, setup strings, and dead labels; package name and version gates preserved',
+    ],
+  },
+},
+{
   version: '1.12.12',
   date: '2026-12-13',
   changes: {

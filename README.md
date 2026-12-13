@@ -4,7 +4,7 @@
 
 **Every model you have keys for, in a panel beside the page you are reading.**
 
-HeraAi lives in Chrome's Side Panel. It talks to Gemini, OpenRouter Free and Ollama Cloud, searches the web through Tavily, crops a region off your screen, attaches files and takes voice input. API keys are encrypted and kept in an IndexedDB vault on your device. Optional Google sign-in syncs end-to-end encrypted data through Firebase/Firestore.
+HeraAi lives in Chrome's Side Panel. It talks to Gemini and OpenRouter Free, searches the web through Tavily, crops a region off your screen, attaches files and takes voice input. API keys are encrypted and kept in an IndexedDB vault on your device. Optional Google sign-in syncs end-to-end encrypted data through Firebase/Firestore.
 
 ![HeraAi · Chat](./docs/screenshots/00-main-chat.png)
 
@@ -34,8 +34,8 @@ HeraAi lives in Chrome's Side Panel. It talks to Gemini, OpenRouter Free and Oll
 | Capability | Detail |
 |---|---|
 | **Side panel** | stays open beside the page; does not cover what you are reading |
-| **Three providers** | Gemini (5 models), OpenRouter Free (3 models), Ollama Cloud (GPT-OSS 120B, Nemotron 3 Super, Gemma 4 31B) |
-| **Streaming chat** | SSE for Gemini and OpenRouter, NDJSON for Ollama |
+| **Two providers** | Gemini (3 models), OpenRouter Free (3 models) |
+| **Streaming chat** | SSE for Gemini and OpenRouter |
 | **Vision input** | images and PDF pages inline, plus screen-region capture |
 | **URL context** | reads a public page directly instead of scraping it |
 | **Ask about this page** | send selected text or the current page to the composer, then preview it and choose an action |
@@ -72,7 +72,7 @@ The panel is deliberately narrow: one column, one composer, no sidebars competin
 
 ![Setup · API keys](./docs/screenshots/01-setup-api.png)
 
-First launch asks for keys, one row per provider: **Gemini**, **OpenRouter**, **Ollama (no vision support)**, **Tavily search**.
+First launch asks for keys, one row per provider: **Gemini**, **OpenRouter**, **Tavily search**.
 
 Each row shows how many keys are registered (`0` until you add one) and accepts several keys per provider. `Save and continue` saves and continues.
 
@@ -98,7 +98,7 @@ The *more* menu, opened from the header:
 
 ![Model picker](./docs/screenshots/03-model-picker.png)
 
-The pill at the bottom opens the picker. Models are grouped by provider — `GEMINI` first, then `OPENROUTER`, then `OLLAMA` — and each entry shows the model name and whether it accepts images (the camera icon).
+The pill at the bottom opens the picker. Models are grouped by provider — `GEMINI` first, then `OPENROUTER` — and each entry shows the model name and whether it accepts images (the camera icon).
 
 Choosing a model changes the active provider for the next message.
 
@@ -120,9 +120,8 @@ Choosing a model changes the active provider for the next message.
 
 | Provider | Models | Streaming | Vision |
 |---|---|---|---|
-| **Gemini** | 5 (3.1 Flash Lite → 3.8 Flash) | SSE | yes, images and PDF pages |
-| **OpenRouter Free** | 2 | SSE | yes |
-| **Ollama Cloud** | GPT-OSS 120B, Nemotron 3 Super, Gemma 4 31B | NDJSON | no |
+| **Gemini** | 3 (3.5 Flash Lite → 4 Hydrogen) | SSE | yes, images and PDF pages |
+| **OpenRouter Free** | 3 | SSE | yes, select models |
 
 Plus **Tavily** for web search and page extraction, used when URL context cannot reach a page.
 
@@ -167,7 +166,6 @@ The `functions/` gateway has its own manifest — run `npm ci` inside
 
 ## Known limits
 
-- **Ollama has no vision** — the provider is marked as such in Setup, and the composer's image tools are not offered for it.
 - Free-tier models are rate-limited and their availability changes; the catalogue is a snapshot, not a promise.
 - The optional cloud requires a live Firebase project and billing for anything beyond the free tier; the local path needs neither.
 - Sync is end-to-end encrypted, which means a lost passphrase cannot be recovered by the server.

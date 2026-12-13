@@ -153,11 +153,9 @@
       "title": "API-Schlüssel",
       "gemini_section": "Gemini API-Schlüssel",
       "openrouter_section": "OpenRouter API-Schlüssel",
-      "ollama_section": "Ollama API-Schlüssel (keine Bildunterstützung)",
       "tavily_section": "Tavily-Suche API-Schlüssel",
       "gemini_key_link": "Gemini-Schlüssel erstellen",
       "openrouter_key_link": "OpenRouter-Schlüssel erstellen",
-      "ollama_key_link": "Ollama-Schlüssel erstellen",
       "tavily_key_link": "Tavily-Schlüssel erstellen",
       "add_placeholder": "API-Schlüssel einfügen...",
       "name_label": "Schlüsselname",
@@ -416,12 +414,7 @@
     "model_used": "Verwendetes Modell",
     "model_providers": {
       "gemini": "Gemini",
-      "openrouter": "OpenRouter",
-      "ollama": "Ollama"
-    },
-    "model_labels": {
-      "gpt_oss_120b": "GPT-OSS 120B",
-      "nemotron_3_super": "Nemotron 3 Super"
+      "openrouter": "OpenRouter"
     },
     "sources_label": "Quellen",
     "source_reference": "Quelle {{number}}",

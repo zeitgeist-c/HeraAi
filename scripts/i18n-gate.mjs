@@ -143,7 +143,7 @@ for (const code of locales) {
     // English text left unchanged in a non-English locale, unless it is a
     // brand name, an acronym or a symbol-only string.
     const looksLikeCode = /^[\s\W\d]*$/.test(sourceText)
-      || /^(HeraAi|Gemini|OpenRouter|Ollama|Tavily|API|URL|PDF|OCR|JSON|HTTP|SSE|NDJSON)$/i.test(sourceText)
+      || /^(HeraAi|Gemini|OpenRouter|Tavily|API|URL|PDF|OCR|JSON|HTTP|SSE|NDJSON)$/i.test(sourceText)
       || sourceText.length < 4;
     if (targetText === sourceText && sourceText.length >= 20 && !looksLikeCode) {
       untranslated.push(baseKey);

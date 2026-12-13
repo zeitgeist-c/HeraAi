@@ -153,11 +153,9 @@
       "title": "Ключи API",
       "gemini_section": "Ключи API Gemini",
       "openrouter_section": "Ключи API OpenRouter",
-      "ollama_section": "Ключи API Ollama (без поддержки изображений)",
       "tavily_section": "Ключи API Tavily",
       "gemini_key_link": "Создать ключ Gemini",
       "openrouter_key_link": "Создать ключ OpenRouter",
-      "ollama_key_link": "Создать ключ Ollama",
       "tavily_key_link": "Создать ключ Tavily",
       "add_placeholder": "Вставьте ключ API...",
       "name_label": "Название ключа",
@@ -416,12 +414,7 @@
     "model_used": "Использованная модель",
     "model_providers": {
       "gemini": "Gemini",
-      "openrouter": "OpenRouter",
-      "ollama": "Ollama"
-    },
-    "model_labels": {
-      "gpt_oss_120b": "GPT-OSS 120B",
-      "nemotron_3_super": "Nemotron 3 Super"
+      "openrouter": "OpenRouter"
     },
     "sources_label": "Источники",
     "source_reference": "Источник {{number}}",
