@@ -21,6 +21,22 @@ if ($version -ne $pkgVersion -or $version -ne $sourceManifest.version -or $manif
   throw 'Package, source manifest and built manifest disagree on the HeraAi identity or version. Rebuild before packaging.'
 }
 
+# A build made without .env.local has empty Firebase/OAuth values baked in: it
+# installs fine, but cloud sign-in only fails later with firebase_not_configured
+# (the 1.12.14 incident). Refuse to package it. Shipping the corrected build
+# with the original values also restores already signed-in users silently,
+# because their persisted Firebase session key is derived from the apiKey.
+$cloudBuildPath = Join-Path $distDir 'cloud-build.json'
+if (-not (Test-Path -LiteralPath $cloudBuildPath)) { throw 'Cloud build metadata missing. Rebuild before packaging.' }
+$cloudBuild = Get-Content -LiteralPath $cloudBuildPath -Raw | ConvertFrom-Json
+if ($cloudBuild.version -ne $version) { throw 'Cloud build version mismatch.' }
+if ($cloudBuild.firebaseConfigured -ne $true) {
+  throw 'Refusing to package a cloudless build: firebaseConfigured is not true in cloud-build.json. Rebuild with .env.local present (see .env.example); a clean checkout without it embeds empty Firebase values.'
+}
+if ($cloudBuild.googleOAuthConfigured -ne $true) {
+  throw 'Refusing to package a build without Google sign-in: googleOAuthConfigured is not true in cloud-build.json. Rebuild with VITE_GOOGLE_OAUTH_CLIENT_ID set in .env.local (see .env.example).'
+}
+
 $zipPath = Join-Path $releaseDir "HeraAi-$version.zip"
 
 if (-not (Test-Path $distDir)) {

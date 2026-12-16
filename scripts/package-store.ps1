@@ -34,6 +34,17 @@ if ($cloudBuild.version -ne $version) { throw 'Cloud build version mismatch.' }
 if ($cloudBuild.transport -ne 'gateway' -and -not $AllowPrivateCloud) {
   throw 'Public packaging requires the cloud gateway. For an explicitly private/unlisted package use -AllowPrivateCloud.'
 }
+# A build made without .env.local embeds empty Firebase/OAuth values and its
+# cloud sign-in only fails at runtime with firebase_not_configured (the
+# 1.12.14 incident). -AllowPrivateCloud does not bypass this: a legacy-private
+# transport still needs working sign-in, and the original apiKey is what lets
+# already signed-in users' persisted sessions restore silently.
+if ($cloudBuild.firebaseConfigured -ne $true) {
+  throw 'Refusing to package a cloudless build: firebaseConfigured is not true in cloud-build.json. Rebuild with .env.local present (see .env.example); a clean checkout without it embeds empty Firebase values.'
+}
+if ($cloudBuild.googleOAuthConfigured -ne $true) {
+  throw 'Refusing to package a build without Google sign-in: googleOAuthConfigured is not true in cloud-build.json. Rebuild with VITE_GOOGLE_OAUTH_CLIENT_ID set in .env.local (see .env.example).'
+}
 
 # key is stripped only from the copy that goes to the store (new store identity + clean install).
 if ($distManifest.PSObject.Properties.Name -contains 'key') {
