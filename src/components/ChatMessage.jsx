@@ -1,4 +1,4 @@
-import { Children, createContext, isValidElement, memo, useContext, useEffect, useId, useRef, useState } from 'react'
+import { Children, createContext, isValidElement, memo, useContext, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { Bot, Check, ChevronDown, Copy, FileText, GitBranch, Globe, Image as ImageIcon, Pencil, RefreshCw } from 'lucide-react'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
@@ -103,6 +103,21 @@ function ResearchCitation({ source, children }) {
 
 const MARKDOWN_COMPONENTS = { code: MarkdownCode, pre: MarkdownPre, span: MarkdownCitation }
 
+// Keep search highlights and action state changes outside the Markdown parser.
+const AnswerMarkdown = memo(function AnswerMarkdown({ text, showSources, sources }) {
+  return (
+    <ResearchSourcesContext.Provider value={sources}>
+      <ReactMarkdown
+        remarkPlugins={showSources ? [remarkGfm, [remarkResearchCitations, sources]] : [remarkGfm]}
+        rehypePlugins={[[rehypeSanitize, RESEARCH_MARKDOWN_SCHEMA]]}
+        components={MARKDOWN_COMPONENTS}
+      >
+        {text}
+      </ReactMarkdown>
+    </ResearchSourcesContext.Provider>
+  )
+})
+
 function CodeBlock({ className, children }) {
   const { t } = useTranslation()
   const language = /(?:^|\s)language-([^\s]+)/.exec(className || '')?.[1]
@@ -182,7 +197,7 @@ const ChatMessage = ({
   const retryMenuId = useId()
   const retryMenuRef = useRef(null)
   const retryTriggerRef = useRef(null)
-  const sources = normalizeResearchSources(message.sources)
+  const sources = useMemo(() => normalizeResearchSources(message.sources), [message.sources])
   const messageAttachments = Array.isArray(message.attachments) ? message.attachments : []
   const displayedAttachments = Array.isArray(message.displayAttachmentIds)
     ? messageAttachments.filter(attachment => message.displayAttachmentIds.includes(attachment?.id))
@@ -580,15 +595,7 @@ const ChatMessage = ({
           {isPending ? (
             <div className="whitespace-pre-wrap">{contentText}</div>
           ) : (
-            <ResearchSourcesContext.Provider value={sources}>
-              <ReactMarkdown
-                remarkPlugins={showSources ? [remarkGfm, [remarkResearchCitations, sources]] : [remarkGfm]}
-                rehypePlugins={[[rehypeSanitize, RESEARCH_MARKDOWN_SCHEMA]]}
-                components={MARKDOWN_COMPONENTS}
-              >
-                {contentText}
-              </ReactMarkdown>
-            </ResearchSourcesContext.Provider>
+            <AnswerMarkdown text={contentText} sources={sources} showSources={showSources} />
           )}
         </div>
       )}

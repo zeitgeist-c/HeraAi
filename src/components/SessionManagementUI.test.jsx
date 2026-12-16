@@ -27,6 +27,20 @@ const sessions = [
 ]
 
 describe('session management UI', () => {
+  it('stops at the first matching message and refreshes search after session updates', () => {
+    const readLaterMessage = vi.fn(() => 'unrelated')
+    const session = {
+      ...sessions[0],
+      messages: [...sessions[0].messages, { id: 'later', role: 'model', get content() { return readLaterMessage() } }],
+    }
+    const { rerender } = render(<HistoryOverlay sessions={[session]} />)
+    fireEvent.change(screen.getByTestId('history-search'), { target: { value: 'question' } })
+    expect(screen.getByText(session.title)).toBeInTheDocument()
+    expect(readLaterMessage).not.toHaveBeenCalled()
+    rerender(<HistoryOverlay sessions={[{ ...session, messages: [{ id: 'm1', role: 'user', content: 'changed' }] }]} />)
+    expect(screen.queryByText(session.title)).toBeNull()
+  })
+
   it('requires explicit starred inclusion and counts all chats despite search', () => {
     const confirm = vi.fn()
     render(<HistoryOverlay sessions={sessions} activeSessionId="star-new" onSelect={vi.fn()} onDelete={vi.fn()} onRename={vi.fn()} onToggleStar={vi.fn()} onRequestBulkDelete={vi.fn()} bulkDeleteOpen onCancelBulkDelete={vi.fn()} onConfirmBulkDelete={confirm} onClose={vi.fn()} />)

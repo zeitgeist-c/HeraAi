@@ -1,9 +1,12 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import toast from 'react-hot-toast'
+import ReactMarkdown from 'react-markdown'
 
 import i18n from '../i18n'
 import ChatMessage from './ChatMessage'
+
+vi.mock('react-markdown', { spy: true })
 
 const retryModels = [
   'gemini-3.1-flash-lite',
@@ -529,6 +532,17 @@ describe('ChatMessage copy actions', () => {
 })
 
 describe('ChatMessage inline research citations', () => {
+  it('only parses saved Markdown again when the rendered answer changes', () => {
+    ReactMarkdown.mockClear()
+    const message = { id: 'answer', role: 'model', status: 'completed', content: '**Answer**' }
+    const { rerender } = render(<ChatMessage message={message} />)
+    expect(ReactMarkdown).toHaveBeenCalledOnce()
+    rerender(<ChatMessage message={message} searchCurrent retryDisabled />)
+    expect(ReactMarkdown).toHaveBeenCalledOnce()
+    rerender(<ChatMessage message={{ ...message, content: '**Updated**' }} />)
+    expect(screen.getByText('Updated').tagName).toBe('STRONG')
+  })
+
   beforeEach(async () => {
     await i18n.changeLanguage('en')
   })

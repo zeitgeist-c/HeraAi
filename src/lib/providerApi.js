@@ -1,4 +1,4 @@
-import { OPENROUTER_MODEL_IDS, getOpenRouterFallbackModel, modelAllowsKey } from './models'
+import { OPENROUTER_MODEL_IDS, getOpenRouterCandidates, getOpenRouterFallbackModel, modelAllowsKey } from './models'
 
 export const OPENROUTER_BASE_URL = 'https://openrouter.ai/api/v1'
 // Every OpenRouter request targets a model from the shared catalog. The
@@ -77,7 +77,7 @@ async function errorFromResponse(response) {
   return createProviderError(code, message || `HTTP ${response.status}`, response.status)
 }
 
-async function fetchWithTimeout(url, options, parentSignal) {
+async function fetchWithTimeout(url, options, parentSignal, { readJson = false } = {}) {
   if (parentSignal?.aborted) throw createAbortError()
   const controller = new AbortController()
   let timedOut = false
@@ -90,18 +90,23 @@ async function fetchWithTimeout(url, options, parentSignal) {
 
   try {
     const response = await fetch(url, { ...options, signal: controller.signal })
-    clearTimeout(timeoutId)
+    // Only a successful SSE response hands timing over to the per-read timer.
+    if (!response.ok) throw await errorFromResponse(response)
+    const data = readJson ? await response.json() : undefined
     return {
       response,
+      data,
       abort: () => controller.abort(),
       cleanup: () => parentSignal?.removeEventListener('abort', handleAbort),
     }
   } catch (error) {
-    clearTimeout(timeoutId)
     parentSignal?.removeEventListener('abort', handleAbort)
     if (parentSignal?.aborted) throw createAbortError()
     if (timedOut || error?.name === 'AbortError') throw createProviderError('timeout', 'Request timeout')
+    if (error?.status && error?.code) throw error
     throw createProviderError('network_error', error?.message || 'Network error')
+  } finally {
+    clearTimeout(timeoutId)
   }
 }
 
@@ -214,7 +219,6 @@ async function* streamOpenRouterRequest(messages, options, key, signal, fallback
   }, signal)
 
   try {
-    if (!request.response.ok) throw await errorFromResponse(request.response)
     if (!request.response.body?.getReader) throw createProviderError('network_error', 'Streaming response is unavailable')
     const reader = request.response.body.getReader()
     const decoder = new TextDecoder()
@@ -272,12 +276,11 @@ function requestCarriesImage(messages, fallbackImage) {
 }
 
 function buildOpenRouterModelAttempts(requestedModel, messages, fallbackImage) {
-  const fallbackModel = getOpenRouterFallbackModel(requestedModel, {
-    hasImage: requestCarriesImage(messages, fallbackImage),
-  })
-  return fallbackModel && fallbackModel !== requestedModel
-    ? [requestedModel, fallbackModel]
-    : [requestedModel]
+  const options = { hasImage: requestCarriesImage(messages, fallbackImage) }
+  const candidates = getOpenRouterCandidates(options)
+  if (!candidates.includes(requestedModel)) return candidates.slice(0, 2)
+  const fallback = getOpenRouterFallbackModel(requestedModel, options)
+  return fallback ? [requestedModel, fallback] : [requestedModel]
 }
 
 export async function* streamRemoteProvider(provider, messages, options = {}, keys = [], signal, fallbackImage = null, model = null) {
@@ -289,6 +292,10 @@ export async function* streamRemoteProvider(provider, messages, options = {}, ke
 
   const requestedModel = String(model || '').trim() || OPENROUTER_MODEL
   const modelAttempts = buildOpenRouterModelAttempts(requestedModel, messages, fallbackImage)
+  if (!modelAttempts.length) {
+    yield { event: 'error', data: { code: 'model_unavailable' } }
+    return
+  }
   let lastError = createProviderError('generation_failed', 'Generation failed')
   for (const [attemptIndex, attemptModel] of modelAttempts.entries()) {
     let attemptHadContent = false
@@ -299,6 +306,7 @@ export async function* streamRemoteProvider(provider, messages, options = {}, ke
     try {
       const stream = streamOpenRouterRequest(messages, options, entry.key.trim(), signal, fallbackImage, attemptModel)
       for await (const event of stream) {
+        if (signal?.aborted) throw createAbortError()
         if (event.event === 'model_resolved') {
           if (hasContent) yield event
           else pendingModelEvent = event
@@ -309,11 +317,14 @@ export async function* streamRemoteProvider(provider, messages, options = {}, ke
             hasContent = true
             attemptHadContent = true
             if (pendingModelEvent) yield pendingModelEvent
+            if (signal?.aborted) throw createAbortError()
             yield { event: 'key_status', data: { provider, keyId: entry.id, status: 'success' } }
+            if (signal?.aborted) throw createAbortError()
           }
           yield event
         }
       }
+      if (signal?.aborted) throw createAbortError()
       if (!hasContent) throw createProviderError('empty_response', 'Provider returned an empty response')
       return
     } catch (error) {
@@ -354,10 +365,9 @@ export async function testOpenRouterKey(key) {
         Authorization: `Bearer ${String(key || '').trim()}`,
         'X-OpenRouter-Title': 'HeraAi',
       },
-    })
+    }, undefined, { readJson: true })
     try {
-      if (!request.response.ok) throw await errorFromResponse(request.response)
-      const data = await request.response.json()
+      const { data } = request
       // Unknown shapes must never mark a working key invalid or rate-limited.
       if (!data || typeof data !== 'object' || typeof data.data === 'undefined') {
         throw createProviderError('invalid_response', 'Invalid OpenRouter key check response')

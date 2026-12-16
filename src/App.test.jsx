@@ -45,7 +45,6 @@ vi.mock('./lib/api', () => ({
     'gemini-3.5-flash-lite',
     'gemini-3.6-flash',
     'gemini-4-hydrogen',
-    'meta/muse-ember-1.1:free',
     'nvidia/nemotron-3.5-lightning:free',
     'nvidia/nemotron-3.5-super-vl:free',
   ],
@@ -3687,7 +3686,6 @@ describe('HeraAi App', () => {
       'gemini-3.5-flash-lite',
       'gemini-3.6-flash',
       'gemini-4-hydrogen',
-      'meta/muse-ember-1.1:free',
       'nvidia/nemotron-3.5-lightning:free',
       'nvidia/nemotron-3.5-super-vl:free',
       ]);
@@ -3698,13 +3696,11 @@ describe('HeraAi App', () => {
     expect(Array.from(listbox.querySelectorAll('[data-model-id]'))
       .filter(option => option.dataset.modelId === 'nvidia/nemotron-3.5-super-vl:free')
       .map(option => option.textContent)).toEqual(['Nemotron 3.5 Super VL📷']);
-    expect(Array.from(listbox.querySelectorAll('[data-model-id]')).slice(-3).map(option => option.textContent)).toEqual([
-      'Muse Ember 1.1📷',
+    expect(Array.from(listbox.querySelectorAll('[data-model-id]')).slice(-2).map(option => option.textContent)).toEqual([
       'Nemotron 3.5 Lightning',
       'Nemotron 3.5 Super VL📷',
     ]);
     const rowText = (id) => listbox.querySelector(`[data-model-id="${id}"]`).textContent;
-    expect(rowText('meta/muse-ember-1.1:free')).toBe('Muse Ember 1.1📷');
     expect(rowText('nvidia/nemotron-3.5-super-vl:free')).toBe('Nemotron 3.5 Super VL📷');
     expect(rowText('nvidia/nemotron-3.5-lightning:free')).toBe('Nemotron 3.5 Lightning');
     expect(rowText('gemini-3.5-flash-lite')).toBe('Gemini 3.5 Flash Lite📷');
@@ -3723,7 +3719,6 @@ describe('HeraAi App', () => {
     fireEvent.click(screen.getByText('OpenRouter'));
     const rowText = id => listbox.querySelector(`[data-model-id="${id}"]`)?.textContent || '';
     expect(rowText('gemini-3.5-flash-lite')).toContain('📷');
-    expect(rowText('meta/muse-ember-1.1:free')).toContain('📷');
     expect(rowText('nvidia/nemotron-3.5-lightning:free')).not.toContain('📷');
     expect(rowText('nvidia/nemotron-3.5-super-vl:free')).toContain('📷');
   });
@@ -3754,11 +3749,11 @@ describe('HeraAi App', () => {
     fireEvent.click(document.querySelector('button[data-testid="model-selector"]'));
     fireEvent.click(screen.getByText('OpenRouter'));
     const listbox = screen.getByRole('listbox');
-    expect(listbox.querySelector('[data-model-id="meta/muse-ember-1.1:free"]')).toBeInTheDocument();
+    expect(listbox.querySelector('[data-model-id="meta/muse-ember-1.1:free"]')).not.toBeInTheDocument();
     expect(listbox.querySelector('[data-model-id="nvidia/nemotron-3.5-super-vl:free"]')).toBeInTheDocument();
     expect(listbox.querySelector('[data-model-id="nvidia/nemotron-3.5-lightning:free"]')).toBeInTheDocument();
     const openRouterIds = Array.from(listbox.querySelectorAll('[data-model-id]')).map(o => o.dataset.modelId).filter(id => id.includes('/'));
-    expect(openRouterIds[0]).toBe('meta/muse-ember-1.1:free');
+    expect(openRouterIds[0]).toBe('nvidia/nemotron-3.5-lightning:free');
 
     fireEvent.click(listbox.querySelector('[data-model-id="nvidia/nemotron-3.5-super-vl:free"]'));
     await waitFor(() => expect(
@@ -3766,7 +3761,7 @@ describe('HeraAi App', () => {
     ).toHaveTextContent('Nemotron 3.5 Super VL'));
   });
 
-  it('shows Muse Ember 1.1 first among OpenRouter models and selects it', async () => {
+  it('shows Nemotron 3.5 Lightning first among OpenRouter models and selects it', async () => {
     render(<App />);
 
     await waitFor(() => expect(document.querySelector('textarea')).toBeInTheDocument());
@@ -3777,16 +3772,15 @@ describe('HeraAi App', () => {
     const openRouterRows = Array.from(listbox.querySelectorAll('[data-model-id]'))
       .filter(row => row.dataset.modelId.includes('/'));
     expect(openRouterRows.map(row => row.dataset.modelId)).toEqual([
-      'meta/muse-ember-1.1:free',
       'nvidia/nemotron-3.5-lightning:free',
       'nvidia/nemotron-3.5-super-vl:free',
       ]);
-    expect(openRouterRows[0].textContent).toBe('Muse Ember 1.1📷');
+    expect(openRouterRows[0].textContent).toBe('Nemotron 3.5 Lightning');
 
     fireEvent.click(openRouterRows[0]);
     await waitFor(() => expect(
       document.querySelector('button[data-testid="model-selector"]'),
-    ).toHaveTextContent('Muse Ember 1.1'));
+    ).toHaveTextContent('Nemotron 3.5 Lightning'));
   });
 
   it('collapses the selected model group too', async () => {
@@ -3888,9 +3882,12 @@ describe('HeraAi App', () => {
     });
   });
 
-  it('migrates a retired MiniMax selection to the Gemini default', async () => {
-    currentStorage.selectedProvider = 'ollama';
-    currentStorage.selectedModel = 'minimax-m3';
+  it.each([
+    ['ollama', 'minimax-m3'],
+    ['openrouter', 'meta/muse-ember-1.1:free'],
+  ])('migrates retired %s selection %s to the Gemini default', async (provider, model) => {
+    currentStorage.selectedProvider = provider;
+    currentStorage.selectedModel = model;
     currentStorage.modelSelectionMode = 'manual';
     render(<App />);
 
@@ -4018,7 +4015,6 @@ describe('HeraAi App', () => {
       'gemini-3.5-flash-lite',
       'gemini-3.6-flash',
       'gemini-4-hydrogen',
-      'meta/muse-ember-1.1:free',
       'nvidia/nemotron-3.5-lightning:free',
       'nvidia/nemotron-3.5-super-vl:free',
       ]);

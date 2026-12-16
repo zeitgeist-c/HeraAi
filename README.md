@@ -34,7 +34,7 @@ HeraAi lives in Chrome's Side Panel. It talks to Gemini and OpenRouter Free, sea
 | Capability | Detail |
 |---|---|
 | **Side panel** | stays open beside the page; does not cover what you are reading |
-| **Two providers** | Gemini (3 models), OpenRouter Free (3 models) |
+| **Two providers** | Gemini (3 models), OpenRouter Free (2 models) |
 | **Streaming chat** | SSE for Gemini and OpenRouter |
 | **Vision input** | images and PDF pages inline, plus screen-region capture |
 | **URL context** | reads a public page directly instead of scraping it |
@@ -45,7 +45,7 @@ HeraAi lives in Chrome's Side Panel. It talks to Gemini and OpenRouter Free, sea
 | **Inline sources** | open a research citation next to the claim and inspect the link or available excerpt |
 | **Tavily fallback** | web search plus page extraction when URL context cannot reach a page |
 | **Key rotation** | primary key or balanced rotation, with automatic failover, cooldown and retry timing |
-| **Model catalogue** | fetch the models your own keys can see and choose which appear in the chat picker |
+| **Model catalogue** | choose from a fixed list of three Gemini models and two Nemotron models |
 | **Local vault** | keys encrypted in IndexedDB on the device |
 | **Optional sync** | Google sign-in, end-to-end encrypted, through Firebase/Firestore |
 | **Backup and sync status** | see the last successful sync, queued operations, and backup preparation time, then preview a backup before restoring |
@@ -100,7 +100,7 @@ The *more* menu, opened from the header:
 
 The pill at the bottom opens the picker. Models are grouped by provider — `GEMINI` first, then `OPENROUTER` — and each entry shows the model name and whether it accepts images (the camera icon).
 
-Choosing a model changes the active provider for the next message.
+Choosing a model changes the active provider for the next message. OpenRouter offers Nemotron 3.5 Lightning and Super VL for text. Only Super VL accepts images.
 
 ### 5. General settings
 
@@ -121,7 +121,7 @@ Choosing a model changes the active provider for the next message.
 | Provider | Models | Streaming | Vision |
 |---|---|---|---|
 | **Gemini** | 3 (3.5 Flash Lite → 4 Hydrogen) | SSE | yes, images and PDF pages |
-| **OpenRouter Free** | 3 | SSE | yes, select models |
+| **OpenRouter Free** | 2 | SSE | yes, select models |
 
 Plus **Tavily** for web search and page extraction, used when URL context cannot reach a page.
 

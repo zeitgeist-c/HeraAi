@@ -10,6 +10,7 @@ export const AUTO_MODEL_KEY = 'auto'
 // back to the default instead of failing; see resolveModelSelection and
 // modelMigration.
 export const RETIRED_MODEL_IDS = Object.freeze([
+  'meta/muse-ember-1.1:free',
   'minimax-m3',
   'minimax-m3:cloud',
   'nemotron-3-ultra',
@@ -47,19 +48,6 @@ export const MODEL_CATALOG = Object.freeze([
   geminiModel('gemini-3.5-flash-lite', 'Gemini 3.5 Flash Lite', 'fast', { quality: 2, coding: 2 }),
   geminiModel('gemini-3.6-flash', 'Gemini 3.6 Flash', 'medium', { quality: 3, coding: 3 }),
   geminiModel('gemini-4-hydrogen', 'Gemini 4 Hydrogen', 'slow', { quality: 5, coding: 4 }),
-  {
-    key: `${PROVIDERS.OPENROUTER}:meta/muse-ember-1.1:free`,
-    provider: PROVIDERS.OPENROUTER,
-    modelId: 'meta/muse-ember-1.1:free',
-    label: 'Muse Ember 1.1',
-    speed: 'medium',
-    routing: { quality: 3, coding: 3 },
-    capabilities: {
-      supportsImage: true,
-      supportsPdf: false,
-      supportsUrlContext: false,
-    },
-  },
   {
     key: `${PROVIDERS.OPENROUTER}:nvidia/nemotron-3.5-lightning:free`,
     provider: PROVIDERS.OPENROUTER,
@@ -160,11 +148,14 @@ export function getAutoCandidateKeys({ mimeTypes = [], mode = 'chat' } = {}) {
     .map(model => model.key)
 }
 
-export function getOpenRouterFallbackModel(modelId, { hasImage = false } = {}) {
-  const candidates = runtimeCatalog
-    .filter(model => model.provider === PROVIDERS.OPENROUTER)
-    .filter(model => (hasImage ? model.capabilities?.supportsImage === true : true))
-    .map(model => model.modelId)
+export function getOpenRouterCandidates({ hasImage = false } = {}) {
+  return hasImage
+    ? OPENROUTER_MODEL_IDS.filter(id => MODEL_CAPABILITIES[id].supportsImage)
+    : OPENROUTER_MODEL_IDS
+}
+
+export function getOpenRouterFallbackModel(modelId, options) {
+  const candidates = getOpenRouterCandidates(options)
   if (candidates.length === 0) return null
   const index = candidates.indexOf(modelId)
   const fallback = candidates[(index + 1) % candidates.length]

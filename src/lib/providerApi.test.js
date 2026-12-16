@@ -66,7 +66,7 @@ describe('OpenRouter provider adapter', () => {
 
   it('parses fragmented SSE frames, comments, DONE and resolved model data', async () => {
     global.fetch.mockResolvedValue(streamResponse([
-      ': keepalive\n\ndata: {"model":"meta/muse-ember-1.1:free","choices":[{"delta":{"content":"Hel',
+      ': keepalive\n\ndata: {"model":"nvidia/nemotron-3.5-lightning:free","choices":[{"delta":{"content":"Hel',
       'lo"}}]}\n\ndata: {"choices":[{"delta":{"content":" world"}}]}\n\ndata: [DONE]\n\n',
     ]))
 
@@ -139,8 +139,7 @@ describe('OpenRouter provider adapter', () => {
     const events = await collect(streamRemoteProvider('openrouter', messages, {}, keys, undefined, null, 'meta-llama/legacy-model:free'))
 
     expect(global.fetch.mock.calls.map(call => JSON.parse(call[1].body).model)).toEqual([
-      'meta-llama/legacy-model:free',
-      OPENROUTER_MODEL_IDS[0],
+      ...OPENROUTER_MODEL_IDS,
     ])
     expect(events.at(-1)).toEqual({ event: 'error', data: { code: 'model_unavailable' } })
   })
@@ -178,7 +177,7 @@ describe('OpenRouter provider adapter', () => {
     ))
 
     expect(global.fetch).toHaveBeenCalledTimes(2)
-    expect(JSON.parse(global.fetch.mock.calls[1][1].body).model).toBe('meta/muse-ember-1.1:free')
+    expect(JSON.parse(global.fetch.mock.calls[1][1].body).model).toBe('nvidia/nemotron-3.5-lightning:free')
     expect(events).toContainEqual({ event: 'chunk', data: { text: 'recovered' } })
     expect(events.some(event => event.event === 'error')).toBe(false)
   })
@@ -194,6 +193,15 @@ describe('OpenRouter provider adapter', () => {
     expect(global.fetch).toHaveBeenCalledTimes(1)
     expect(JSON.parse(global.fetch.mock.calls[0][1].body).model).toBe('nvidia/nemotron-3.5-super-vl:free')
     expect(events.find(event => event.event === 'chunk')?.data.text).toBe('ok')
+  })
+
+  it.each(['meta/muse-ember-1.1:free', OPENROUTER_MODEL, null])('only attempts Super VL for image input with %s', async model => {
+    global.fetch.mockResolvedValue(streamResponse([], 404))
+    const input = [{ role: 'user', content: 'Look', attachments: [{ mimeType: 'image/png', data: 'BASE64' }] }]
+    await collect(streamRemoteProvider('openrouter', input, {}, keys, undefined, null, model))
+    expect(global.fetch.mock.calls.map(call => JSON.parse(call[1].body).model)).toEqual([
+      'nvidia/nemotron-3.5-super-vl:free',
+    ])
   })
 
   it('does not fall back after partial output', async () => {
@@ -256,6 +264,31 @@ describe('OpenRouter provider adapter', () => {
     global.fetch.mockResolvedValue(streamResponse([], status))
     const events = await collect(streamRemoteProvider('openrouter', messages, {}, keys))
     expect(events.at(-1)).toEqual({ event: 'error', data: { code } })
+  })
+
+  it.each([200, 503])('bounds a stalled auth body after HTTP %i headers', async status => {
+    vi.useFakeTimers()
+    global.fetch.mockImplementation(async (_url, { signal }) => ({
+      ...jsonResponse({}, status),
+      json: () => new Promise((_resolve, reject) => {
+        signal.addEventListener('abort', () => reject(signal.reason), { once: true })
+      }),
+    }))
+    const pending = testOpenRouterKey('secret')
+    await vi.advanceTimersByTimeAsync(180_000)
+    expect(global.fetch.mock.calls[0][1].signal.aborted).toBe(true)
+    await expect(pending).resolves.toMatchObject({ success: false, errorType: 'timeout' })
+  })
+
+  it('stops delivering buffered events immediately on cancellation', async () => {
+    global.fetch.mockResolvedValue(streamResponse([
+      'data: {"choices":[{"delta":{"content":"hello"}}]}\n\ndata: [DONE]\n\n',
+    ]))
+    const controller = new AbortController()
+    const stream = streamRemoteProvider('openrouter', messages, {}, keys, controller.signal)
+    expect((await stream.next()).value.event).toBe('key_status')
+    controller.abort()
+    await expect(stream.next()).rejects.toMatchObject({ name: 'AbortError' })
   })
 
   it('honors caller aborts', async () => {

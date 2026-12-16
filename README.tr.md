@@ -18,8 +18,7 @@ HeraAi Chrome Yan Panel'de yaşar. Gemini ve OpenRouter Free ile sohbet eder, Ta
   - [2. Kurulum — API anahtarları](#2-kurulum--api-anahtarları)
   - [3. Ana ekran ve menü](#3-ana-ekran-ve-menü)
   - [4. Model seçici](#4-model-seçici)
-  - [5. Modellerim](#5-modellerim)
-  - [6. Genel ayarlar](#6-genel-ayarlar)
+  - [5. Genel ayarlar](#5-genel-ayarlar)
 - [Kurulum](#kaynaktan-derleme)
 - [Sağlayıcılar ve modeller](#sağlayıcılar-ve-modeller)
 - [Anahtar yönetimi](#anahtar-yönetimi)
@@ -35,13 +34,13 @@ HeraAi Chrome Yan Panel'de yaşar. Gemini ve OpenRouter Free ile sohbet eder, Ta
 | Yetenek | Ayrıntı |
 |---|---|
 | **Yan panel** | okuduğun sayfanın yanında açık kalır; sayfayı kapatmaz |
-| **İki sağlayıcı** | Gemini (3 model), OpenRouter Free (3 model) |
+| **İki sağlayıcı** | Gemini (3 model), OpenRouter Free (2 model) |
 | **Akan sohbet** | Gemini ve OpenRouter'da SSE |
 | **Görsel girdi** | görseller ve PDF sayfaları satır içi, ayrıca ekran alanı yakalama |
 | **URL Context** | herkese açık bir sayfayı kazımak yerine doğrudan okur |
 | **Tavily yedeği** | URL Context sayfaya ulaşamadığında web arama ve sayfa çıkarma |
 | **Anahtar rotasyonu** | ana anahtar veya dengeli rotasyon; otomatik geçiş, dinlenme ve yeniden deneme saati |
-| **Model kataloğu** | kendi anahtarlarının gördüğü modelleri getir, sohbet seçicisinde hangileri görünsün sen seç |
+| **Model kataloğu** | üç Gemini ve iki Nemotron modeli arasından seçim yap |
 | **Yerel kasa** | anahtarlar cihazda IndexedDB içinde şifreli |
 | **İsteğe bağlı eşitleme** | Google girişi, uçtan uca şifreli, Firebase/Firestore üzerinden |
 | **Arayüz** | 13 dil, açık / koyu / sistem |
@@ -59,7 +58,7 @@ Ana yüzey, yan panel boyutuna göre.
 - **Başlık** — oturum adı, yeniden adlandırma, sohbet içinde arama, Markdown olarak dışa aktarma, bütün sohbeti kopyalama, tam sayfada açma, yeni sohbet ve *daha fazla* menüsü.
 - **Karşılama** — `Merhaba, nasıl yardımcı olabilirim?` ve üç başlangıç kartı: **Web araştırması** (Tavily), **Ekrandan seç** (alan kırp ve sor), **Dosya ekle** (görsel, PDF, belge veya metin).
 - **Yazı alanı** — mesaj kutusu ve ekleme, sesli giriş, ekrandan alan seçme, ekli görselden OCR, seçileni çevirme ve gönderme araçları.
-- **Alt çubuk** — etkin model rozeti (`Gemini 3.1 Flash Lite`, `GEMINI` etiketiyle) ve yapay zekânın hata yapabileceği, önemli bilgilerin kontrol edilmesi gerektiği notu.
+- **Alt çubuk** — etkin model rozeti (`Gemini 3.5 Flash Lite`, `GEMINI` etiketiyle) ve yapay zekânın hata yapabileceği, önemli bilgilerin kontrol edilmesi gerektiği notu.
 
 Panel bilerek dar: tek sütun, tek yazı alanı, yer için yarışan yan çubuk yok.
 
@@ -95,19 +94,9 @@ Başlıktan açılan *daha fazla* menüsü:
 
 Alttaki rozet seçiciyi açar. Modeller sağlayıcıya göre gruplanır — önce `GEMINI`, sonra `OPENROUTER` — ve her giriş model adını ve görsel kabul edip etmediğini (kamera simgesi) gösterir.
 
-Model seçmek sonraki mesaj için etkin sağlayıcıyı değiştirir. Seçici yalnız *Modellerim*'de açtığın modelleri listeler, bu yüzden kısa kalır.
+Model seçmek sonraki mesaj için etkin sağlayıcıyı değiştirir. OpenRouter metin için Nemotron 3.5 Lightning ve Super VL modellerini sunar. Görselleri yalnız Super VL kabul eder.
 
-### 5. Modellerim
-
-![Modellerim](./docs/screenshots/04-modellerim.png)
-
-Katalog görünümü, Kurulum içinde.
-
-`Modelleri getir / yenile` her sağlayıcıya anahtarlarının gerçekte ne gördüğünü sorar, sonra sonucu model başına bir onay kutusuyla listeler: ad, sağlayıcı ve API kimliği (`gemini-3.5-flash-lite`, `google/gemma-4-26b-a4b-it:free`, `nvidia/nemotron-3-super-120b-a12b:free`), ayrıca görsel destek için kamera işareti.
-
-Listenin üstündeki not dürüst: *"Listeye girmesi erişim veya ücretsiz kullanım garantisi değildir."* Katalogda görünmek, hesabın onu kullanabildiği veya ücretsiz kaldığı anlamına gelmez. Seçimler yalnız bu tarayıcıya kaydedilir.
-
-### 6. Genel ayarlar
+### 5. Genel ayarlar
 
 ![Genel ayarlar](./docs/screenshots/05-genel-ayarlar.png)
 
@@ -126,7 +115,7 @@ Listenin üstündeki not dürüst: *"Listeye girmesi erişim veya ücretsiz kull
 | Sağlayıcı | Modeller | Akış | Görsel |
 |---|---|---|---|
 | **Gemini** | 3 (3.5 Flash Lite → 4 Hydrogen) | SSE | evet, görsel ve PDF sayfası |
-| **OpenRouter Free** | 3 | SSE | evet, seçili modeller |
+| **OpenRouter Free** | 2 | SSE | evet, seçili modeller |
 
 Ayrıca **Tavily**: URL Context bir sayfaya ulaşamadığında web arama ve sayfa çıkarma.
 

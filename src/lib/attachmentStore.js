@@ -151,43 +151,67 @@ function attachmentKind(mimeType = '') {
 }
 
 export async function migrateLegacySessionAttachments(sessions) {
+  const createdIds = []
+  try {
+    return await migrateSessions(sessions, createdIds)
+  } catch (error) {
+    // Keep the original inline data retryable when storage fails mid-import.
+    await Promise.allSettled(createdIds.map(deleteAttachment))
+    throw error
+  }
+}
+
+async function migrateSessions(sessions, createdIds) {
   let changed = false
   const migrated = []
   for (const session of sessions || []) {
-    const activeIds = new Set(session?.activeAttachmentIds || [])
-    const messages = []
-    for (const message of session?.messages || []) {
+    const original = session?.messages || []
+    let messages = original
+    for (let index = 0; index < original.length; index++) {
+      const message = original[index]
+      if (!message?.attachments?.some(item => item?.data && !item.id)) continue
       const attachments = []
       for (const attachment of message?.attachments || []) {
         if (!attachment?.data || attachment?.id) {
           attachments.push(attachment)
           continue
         }
+        let prepared
         try {
           const blob = base64ToBlob(attachment.data, attachment.mimeType)
           const name = attachment.name || 'attachment'
           const file = new File([blob], name, { type: attachment.mimeType || blob.type })
-          const ref = await putAttachment(await processAttachmentFile(file))
-          attachments.push(ref)
+          prepared = await processAttachmentFile(file)
         } catch {
           attachments.push({
             name: attachment.name || 'attachment', mimeType: attachment.mimeType || 'application/octet-stream',
             size: 0, kind: attachmentKind(attachment.mimeType), availability: 'missing',
           })
         }
-        changed = true
+        if (prepared) {
+          const ref = await putAttachment(prepared)
+          createdIds.push(ref.id)
+          attachments.push(ref)
+        }
       }
-      messages.push({ ...message, attachments })
+      if (messages === original) messages = original.slice()
+      messages[index] = { ...message, attachments }
+      changed = true
     }
+    const activeIds = new Set(session?.activeAttachmentIds || [])
     if (activeIds.size === 0) {
-      const lastUserWithAttachments = [...messages].reverse().find(message => (
+      const lastUserWithAttachments = messages.findLast(message => (
         message?.role === 'user' && message?.attachments?.some(attachment => attachment?.id)
       ))
       for (const attachment of lastUserWithAttachments?.attachments || []) {
         if (attachment?.id) activeIds.add(attachment.id)
       }
     }
-    migrated.push({ ...session, messages, activeAttachmentIds: Array.from(activeIds) })
+    if (messages === session?.messages && activeIds.size === session.activeAttachmentIds?.length) {
+      migrated.push(session)
+    } else {
+      migrated.push({ ...session, messages, activeAttachmentIds: Array.from(activeIds) })
+    }
   }
   return { sessions: migrated, changed }
 }

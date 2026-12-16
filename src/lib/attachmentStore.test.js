@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import {
   cleanupOrphanAttachments,
@@ -10,7 +10,27 @@ import {
 
 describe('attachment store', () => {
   afterEach(async () => {
+    vi.restoreAllMocks()
     await cleanupOrphanAttachments([])
+  })
+
+  it('reuses current messages instead of copying the entire history at startup', async () => {
+    const session = { activeAttachmentIds: [], messages: [{ role: 'user', content: 'hello' }] }
+    const result = await migrateLegacySessionAttachments([session])
+    expect(result.changed).toBe(false)
+    expect(result.sessions[0]).toBe(session)
+  })
+
+  it('aborts migration on a storage failure and rolls back only newly written files', async () => {
+    const saved = await putAttachment({ blob: new Blob(['existing']) })
+    const attachment = { name: 'scan.png', mimeType: 'image/png', data: btoa('\x89PNG\r\n\x1a\n') }
+    const session = { messages: [{ role: 'user', attachments: [attachment, attachment] }] }
+    const put = IDBObjectStore.prototype.put
+    vi.spyOn(IDBObjectStore.prototype, 'put')
+      .mockImplementationOnce(put)
+      .mockImplementationOnce(() => { throw new Error('quota exceeded') })
+    await expect(migrateLegacySessionAttachments([session])).rejects.toThrow('quota exceeded')
+    expect(await listAttachmentIds()).toEqual([saved.id])
   })
 
   it('stores blobs separately and returns a metadata-only reference', async () => {

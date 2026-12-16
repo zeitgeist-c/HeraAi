@@ -1,8 +1,8 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { AlertTriangle, Cloud, HardDrive, History, Loader2, Pencil, Star, Trash2, X } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
-import { findChatMatchIds } from '../lib/chatSearch'
+import { hasChatMatch, normalizeSearchText } from '../lib/chatSearch'
 
 const MAX_SESSION_TITLE_LENGTH = 80
 
@@ -37,23 +37,32 @@ function HistoryOverlay({
   const cancelBulkDeleteRef = useRef(null)
   const bulkDeleteWasOpenRef = useRef(false)
 
-  // History lists only chats that have really started (at least one user message).
-  const startedSessions = sessions.filter(session => (
-    (session?.messages || []).some(message => message?.role === 'user')
-  ))
-  const sortedSessions = [...startedSessions].sort((a, b) => b.updatedAt - a.updatedAt)
-  const normalizedQuery = searchQuery.trim().toLocaleLowerCase('tr')
-  const filteredSessions = normalizedQuery
-    ? sortedSessions.filter(session => (
-      (session.title || '').toLocaleLowerCase('tr').includes(normalizedQuery)
-      || findChatMatchIds(session.messages, normalizedQuery).length > 0
-    ))
-    : sortedSessions
-  const starredSessions = filteredSessions.filter((session) => session.isStarred)
-  const otherSessions = filteredSessions.filter((session) => !session.isStarred)
-  const unstarredCount = sessions.filter(session => !session.isStarred).length
-  const protectedCount = sessions.filter(session => session.isStarred).length
-  const deleteCount = includeStarred ? sessions.length : unstarredCount
+  // Bulk deletion covers all chats, while history only lists started chats.
+  const { startedSessions, protectedCount } = useMemo(() => {
+    const startedSessions = []
+    let protectedCount = 0
+    for (const session of sessions) {
+      if (session?.isStarred) protectedCount++
+      if (Array.isArray(session?.messages) && session.messages.some(message => message?.role === 'user')) {
+        startedSessions.push(session)
+      }
+    }
+    startedSessions.sort((a, b) => b.updatedAt - a.updatedAt)
+    return { startedSessions, protectedCount }
+  }, [sessions])
+  const normalizedQuery = normalizeSearchText(searchQuery)
+  const { starredSessions, otherSessions } = useMemo(() => {
+    const starredSessions = []
+    const otherSessions = []
+    for (const session of startedSessions) {
+      if (normalizedQuery && !normalizeSearchText(session.title).includes(normalizedQuery)
+        && !hasChatMatch(session.messages, normalizedQuery)) continue
+      const group = session.isStarred ? starredSessions : otherSessions
+      group.push(session)
+    }
+    return { starredSessions, otherSessions }
+  }, [startedSessions, normalizedQuery])
+  const deleteCount = includeStarred ? sessions.length : sessions.length - protectedCount
 
   useEffect(() => {
     if (editingSessionId) {

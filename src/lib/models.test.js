@@ -14,13 +14,12 @@ import {
 } from './models.js'
 
 describe('provider-aware model catalog', () => {
-  it('contains three Gemini models and three OpenRouter models', () => {
-    expect(MODEL_CATALOG).toHaveLength(6)
+  it('contains three Gemini models and two OpenRouter models', () => {
+    expect(MODEL_CATALOG).toHaveLength(5)
     expect(MODEL_CATALOG.map(model => [model.provider, model.modelId])).toEqual([
       ['gemini', 'gemini-3.5-flash-lite'],
       ['gemini', 'gemini-3.6-flash'],
       ['gemini', 'gemini-4-hydrogen'],
-      ['openrouter', 'meta/muse-ember-1.1:free'],
       ['openrouter', 'nvidia/nemotron-3.5-lightning:free'],
       ['openrouter', 'nvidia/nemotron-3.5-super-vl:free'],
     ])
@@ -33,7 +32,6 @@ describe('provider-aware model catalog', () => {
       'gemini-3.5-flash-lite': 'fast',
       'gemini-3.6-flash': 'medium',
       'gemini-4-hydrogen': 'slow',
-      'meta/muse-ember-1.1:free': 'medium',
       'nvidia/nemotron-3.5-lightning:free': 'fast',
       'nvidia/nemotron-3.5-super-vl:free': 'medium',
     })
@@ -60,29 +58,26 @@ describe('provider-aware model catalog', () => {
     ])
     expect(MODEL_CATALOG.filter(model => model.capabilities.supportsPdf).every(model => model.provider === 'gemini')).toBe(true)
     expect(MODEL_CATALOG.filter(model => model.capabilities.supportsImage && model.provider === 'openrouter').map(model => model.modelId)).toEqual([
-      'meta/muse-ember-1.1:free',
       'nvidia/nemotron-3.5-super-vl:free',
     ])
-    expect(getProviderForModel('meta/muse-ember-1.1:free')).toBe('openrouter')
     expect(getProviderForModel('nvidia/nemotron-3.5-lightning:free')).toBe('openrouter')
     expect(getProviderForModel('nvidia/nemotron-3.5-super-vl:free')).toBe('openrouter')
   })
 
   it('keeps the OpenRouter fallback inside the catalog', () => {
     expect(OPENROUTER_MODEL_IDS).toEqual([
-      'meta/muse-ember-1.1:free',
       'nvidia/nemotron-3.5-lightning:free',
       'nvidia/nemotron-3.5-super-vl:free',
     ])
     expect(getOpenRouterFallbackModel('meta/muse-ember-1.1:free')).toBe('nvidia/nemotron-3.5-lightning:free')
     expect(getOpenRouterFallbackModel('nvidia/nemotron-3.5-lightning:free')).toBe('nvidia/nemotron-3.5-super-vl:free')
-    expect(getOpenRouterFallbackModel('nvidia/nemotron-3.5-super-vl:free')).toBe('meta/muse-ember-1.1:free')
-    expect(getOpenRouterFallbackModel('inclusionai/ling-3.2-flash:free')).toBe('meta/muse-ember-1.1:free')
-    expect(getOpenRouterFallbackModel('nvidia/nemotron-3.5-super-vl:free', { hasImage: true })).toBe('meta/muse-ember-1.1:free')
+    expect(getOpenRouterFallbackModel('nvidia/nemotron-3.5-super-vl:free')).toBe('nvidia/nemotron-3.5-lightning:free')
+    expect(getOpenRouterFallbackModel('inclusionai/ling-3.2-flash:free')).toBe('nvidia/nemotron-3.5-lightning:free')
+    expect(getOpenRouterFallbackModel('nvidia/nemotron-3.5-super-vl:free', { hasImage: true })).toBeNull()
     // An id this system does not know (an old session, a hand-edited export)
     // lands on the first catalog model instead of the provider's own router.
-    expect(getOpenRouterFallbackModel('meta-llama/legacy-model:free')).toBe('meta/muse-ember-1.1:free')
-    expect(getOpenRouterFallbackModel('gemini-3.6-flash')).toBe('meta/muse-ember-1.1:free')
+    expect(getOpenRouterFallbackModel('meta-llama/legacy-model:free')).toBe('nvidia/nemotron-3.5-lightning:free')
+    expect(getOpenRouterFallbackModel('gemini-3.6-flash')).toBe('nvidia/nemotron-3.5-lightning:free')
     expect(MODEL_CATALOG.map(model => model.modelId)).toContain(getOpenRouterFallbackModel('nvidia/nemotron-3.5-super-vl:free'))
   })
 
@@ -121,7 +116,7 @@ describe('provider-aware model catalog', () => {
 
   it('lists eligible automatic candidates as catalog keys filtered by capability', () => {
     expect(getAutoCandidateKeys()).toEqual(MODEL_CATALOG.map(model => model.key))
-    expect(getAutoCandidateKeys({ mode: 'chat' })).toHaveLength(6)
+    expect(getAutoCandidateKeys({ mode: 'chat' })).toHaveLength(5)
     expect(getAutoCandidateKeys({ mimeTypes: ['application/pdf'] })).toEqual([
       'gemini:gemini-3.5-flash-lite',
       'gemini:gemini-3.6-flash',
@@ -131,7 +126,6 @@ describe('provider-aware model catalog', () => {
       'gemini:gemini-3.5-flash-lite',
       'gemini:gemini-3.6-flash',
       'gemini:gemini-4-hydrogen',
-      'openrouter:meta/muse-ember-1.1:free',
       'openrouter:nvidia/nemotron-3.5-super-vl:free',
     ])
     expect(getAutoCandidateKeys({ mode: 'web' })).toEqual([

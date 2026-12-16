@@ -1158,13 +1158,12 @@ describe('model selection', () => {
     mocks.generateContentStreamMock.mockResolvedValue(geminiStream('ok'))
   })
 
-  it('exports the 6 supported model ids with DEFAULT_MODEL as gemini-3.5-flash-lite', () => {
+  it('exports the 5 supported model ids with DEFAULT_MODEL as gemini-3.5-flash-lite', () => {
     expect(DEFAULT_MODEL).toBe('gemini-3.5-flash-lite')
     expect(MODELS).toEqual([
       'gemini-3.5-flash-lite',
       'gemini-3.6-flash',
       'gemini-4-hydrogen',
-      'meta/muse-ember-1.1:free',
       'nvidia/nemotron-3.5-lightning:free',
       'nvidia/nemotron-3.5-super-vl:free',
       ])
@@ -1189,7 +1188,6 @@ describe('model selection', () => {
   })
 
   it.each([
-    'meta/muse-ember-1.1:free',
     'nvidia/nemotron-3.5-lightning:free',
     'nvidia/nemotron-3.5-super-vl:free',
   ])('passes the selected OpenRouter model %s to the direct provider request', async modelId => {
