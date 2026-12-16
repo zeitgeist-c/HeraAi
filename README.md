@@ -62,7 +62,7 @@ HeraAi lives in Chrome's Side Panel. It talks to Gemini and OpenRouter Free, sea
 The main surface, sized for a side panel.
 
 - **Header** — session title, rename, search inside the chat, export as Markdown, copy the whole chat, open in a full page, new chat, and the *more* menu.
-- **Welcome state** — `Hello, how can I help?` with three starter cards: **Web research** (Tavily), **Select from screen** (crop a region and ask about it), **Attach file** (image, PDF, document or text).
+- **Welcome state** — `Hello, how can I help?` with four starter cards: **Translate**, **Summarize**, **Select from screen** (crop a region and ask about it), and **Attach a file** (image, PDF, document or text). Web research is no longer a welcome card.
 - **Composer** — the message box, plus tools for attach, voice input, screen-region capture, OCR from an attached image, translate the selection, and the send button.
 - **Footer** — the active model pill (`Gemini 3.5 Flash Lite` with a `GEMINI` tag), and the standing note that AI can be wrong and important facts should be checked.
 
@@ -108,7 +108,7 @@ Choosing a model changes the active provider for the next message. OpenRouter of
 
 - **API key usage** — `Use primary keys` (primary keys only) or `Rotate healthy keys` (rotate through all keys).
 - **Appearance** — `System default`, `Light theme`, `Dark theme`, plus an accent colour picker.
-- **Language** — Turkish or English for the whole interface.
+- **Language** — 13 languages for the whole interface.
 - **Show sources** — whether a research answer renders its source cards.
 - **System prompt** — the base instruction sent with every conversation (empty by default; you write your own). Editing it changes the assistant's default behaviour for your account, not for anyone else.
 
@@ -154,7 +154,7 @@ Then load the built folder as an unpacked extension:
 2. `Load unpacked` → pick `dist/`.
 3. Open the side panel from the toolbar.
 
-Tests (51 files, 1035 tests):
+Tests (57 files, 1,106 tests):
 
 ```powershell
 npm run test:run      # watch mode: npm test

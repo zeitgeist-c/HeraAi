@@ -6,7 +6,7 @@
 
 HeraAi Chrome Yan Panel'de yaşar. Gemini ve OpenRouter Free ile sohbet eder, Tavily ile web araştırması yapar, ekrandan bir alan kırpar, dosya ekler ve sesli girdi alır. API anahtarları cihazda şifreli bir IndexedDB kasasında tutulur. İsteğe bağlı Google girişi, uçtan uca şifrelenmiş verileri Firebase/Firestore üzerinden eşitler.
 
-![HeraAi · Sohbet](./docs/screenshots/00-ana-sohbet.png)
+![HeraAi · Sohbet (İngilizce arayüz)](./docs/screenshots/00-main-chat.png)
 
 ---
 
@@ -51,12 +51,12 @@ HeraAi Chrome Yan Panel'de yaşar. Gemini ve OpenRouter Free ile sohbet eder, Ta
 
 ### 1. Sohbet
 
-![Sohbet](./docs/screenshots/00-ana-sohbet.png)
+![HeraAi · Sohbet (İngilizce arayüz)](./docs/screenshots/00-main-chat.png)
 
 Ana yüzey, yan panel boyutuna göre.
 
 - **Başlık** — oturum adı, yeniden adlandırma, sohbet içinde arama, Markdown olarak dışa aktarma, bütün sohbeti kopyalama, tam sayfada açma, yeni sohbet ve *daha fazla* menüsü.
-- **Karşılama** — `Merhaba, nasıl yardımcı olabilirim?` ve üç başlangıç kartı: **Web araştırması** (Tavily), **Ekrandan seç** (alan kırp ve sor), **Dosya ekle** (görsel, PDF, belge veya metin).
+- **Karşılama** — `Merhaba, nasıl yardımcı olabilirim?` ve dört başlangıç kartı: **Çevir**, **Özetle**, **Ekrandan seç** (alan kırp ve sor), **Dosya ekle** (görsel, PDF, belge veya metin). Web araştırması artık karşılama kartı değil.
 - **Yazı alanı** — mesaj kutusu ve ekleme, sesli giriş, ekrandan alan seçme, ekli görselden OCR, seçileni çevirme ve gönderme araçları.
 - **Alt çubuk** — etkin model rozeti (`Gemini 3.5 Flash Lite`, `GEMINI` etiketiyle) ve yapay zekânın hata yapabileceği, önemli bilgilerin kontrol edilmesi gerektiği notu.
 
@@ -64,7 +64,7 @@ Panel bilerek dar: tek sütun, tek yazı alanı, yer için yarışan yan çubuk 
 
 ### 2. Kurulum — API anahtarları
 
-![Kurulum · API anahtarları](./docs/screenshots/01-kurulum-api.png)
+![Kurulum · API anahtarları (İngilizce arayüz)](./docs/screenshots/01-setup-api.png)
 
 İlk açılış anahtar ister, sağlayıcı başına bir satır: **Gemini**, **OpenRouter**, **Tavily arama**.
 
@@ -74,7 +74,7 @@ Bu adım tamamlanmadan hiçbir şey çalışmaz — uygulama yanında anahtar ta
 
 ### 3. Ana ekran ve menü
 
-![Ana ekran ve menü](./docs/screenshots/02-ana-ekran-menu.png)
+![Ana ekran ve menü (İngilizce arayüz)](./docs/screenshots/02-main-screen-menu.png)
 
 Başlıktan açılan *daha fazla* menüsü:
 
@@ -90,7 +90,7 @@ Başlıktan açılan *daha fazla* menüsü:
 
 ### 4. Model seçici
 
-![Model seçici](./docs/screenshots/03-model-secici.png)
+![Model seçici (İngilizce arayüz)](./docs/screenshots/03-model-picker.png)
 
 Alttaki rozet seçiciyi açar. Modeller sağlayıcıya göre gruplanır — önce `GEMINI`, sonra `OPENROUTER` — ve her giriş model adını ve görsel kabul edip etmediğini (kamera simgesi) gösterir.
 
@@ -98,7 +98,7 @@ Model seçmek sonraki mesaj için etkin sağlayıcıyı değiştirir. OpenRouter
 
 ### 5. Genel ayarlar
 
-![Genel ayarlar](./docs/screenshots/05-genel-ayarlar.png)
+![Genel ayarlar (İngilizce arayüz)](./docs/screenshots/05-general-settings.png)
 
 - **API anahtarı kullanım biçimi** — `Ana anahtarları kullan` veya `Anahtarları sırayla kullan`.
 - **Görünüm** — `Sistem Varsayılanı`, `Açık Tema`, `Koyu Tema`, ayrıca vurgu rengi seçici.

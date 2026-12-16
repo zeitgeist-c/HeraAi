@@ -5,6 +5,24 @@ import manifest from '../../manifest.json';
 
 export const CHANGELOG = Object.freeze([
 {
+  version: '1.12.14',
+  date: '2026-12-16',
+  changes: {
+    tr: [
+      'Muse Ember 1.1 katalogdan kaldırıldı; eski oturum seçimleri varsayılan modele taşınır',
+      'OpenRouter isteklerinde iptal ve zaman aşımı yönetimi sağlamlaştırıldı; görsel istekleri desteklenen modele yönlendirilir',
+      'Sohbet geçmişi araması ve yanıt gösterimi daha az tekrarlı işlemle hızlandırıldı',
+      'Ek dosya geçişi depolama hatasında yeni kayıtları geri alır; eski veriler yeniden denenebilir',
+    ],
+    en: [
+      'Muse Ember 1.1 was removed from the catalog; sessions with the retired selection now use the default model',
+      'OpenRouter cancellation and timeout handling was hardened; image requests route to a supported model',
+      'Chat history search and answer rendering do less repeated work',
+      'Attachment migration rolls back new writes on storage failure so legacy data can be retried',
+    ],
+  },
+},
+{
   version: '1.12.13',
   date: '2026-12-13',
   changes: {
