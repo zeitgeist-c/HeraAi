@@ -5,6 +5,20 @@ import manifest from '../../manifest.json';
 
 export const CHANGELOG = Object.freeze([
 {
+  version: '1.12.15',
+  date: '2026-12-17',
+  changes: {
+    tr: [
+      '1.12.14 paketindeki bulut yapılandırması hatası düzeltildi: bozuk paketle Google girişi yapılamıyor ve eşitlenemiyordu; güncellemeyle birlikte daha önce giriş yapmış kullanıcıların oturumu yeniden giriş gerekmeden kendiliğinden geri yüklenir',
+      'Paketleme artık gömülü Firebase ve Google yapılandırması olmayan derlemeleri reddediyor; eksik yapılandırma derlemede açıkça uyarılıyor',
+    ],
+    en: [
+      'Fixed the cloud configuration error in the 1.12.14 package: that build could not sign in to Google or sync. After updating, users who were already signed in return to their session automatically, with no new sign-in needed',
+      'Packaging now refuses builds without the embedded Firebase and Google configuration, and the build warns loudly when it is missing',
+    ],
+  },
+},
+{
   version: '1.12.14',
   date: '2026-12-16',
   changes: {
