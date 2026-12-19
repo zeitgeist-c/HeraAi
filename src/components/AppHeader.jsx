@@ -21,7 +21,7 @@ import {
 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
-import { LATEST_VERSION } from '../data/changelog'
+import { LATEST_VERSION } from '../data/version'
 
 const MAX_SESSION_TITLE_LENGTH = 80
 

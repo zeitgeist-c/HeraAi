@@ -213,11 +213,25 @@
       "accent_color": "Colore d'accento",
       "custom_accent_color": "Colore d'accento personalizzato",
       "sources_title": "Mostra le fonti",
-      "sources_description": "Mostra schede delle fonti cliccabili sotto le risposte di ricerca. Gli indicatori di citazione nella risposta restano invariati."
+      "sources_description": "Mostra schede delle fonti cliccabili sotto le risposte di ricerca. Gli indicatori di citazione nella risposta restano invariati.",
+      "auto_clean_title": "Pulizia automatica cronologia",
+      "auto_clean_description": "Rimuove automaticamente le chat più vecchie senza stella dopo il periodo selezionato. Le chat con stella sono sempre conservate."
     },
     "ai": {
       "system_prompt_title": "Prompt di sistema (ruolo)",
-      "system_prompt_placeholder": "Esempio: sei un architetto software senior. Spiega sempre il codice in modo chiaro e fornisci risposte concise."
+      "system_prompt_placeholder": "Esempio: sei un architetto software senior. Spiega sempre il codice in modo chiaro e fornisci risposte concise.",
+      "presets": {
+        "default_label": "Bilanciato",
+        "default_prompt": "Sei un assistente IA utile, preciso e chiaro. Fornisci risposte ben strutturate e mirate alla domanda.",
+        "coder_label": "Esperto codice",
+        "coder_prompt": "Sei un ingegnere software senior. Fornisci codice pulito, essenziale e pronto per la produzione con brevi spiegazioni tecniche e casi limite.",
+        "finance_label": "Analista finanziario",
+        "finance_prompt": "Sei un analista finanziario esperto. Spiega concetti, rischi, indicatori e compromessi in modo oggettivo senza fornire consulenza di investimento personale.",
+        "summarizer_label": "Sintetizzatore",
+        "summarizer_prompt": "Sei un sintetizzatore conciso. Riduci i contenuti lunghi in punti elenco chiari con fatti chiave, decisioni e azioni.",
+        "editor_label": "Editor",
+        "editor_prompt": "Sei un editor attento. Migliora chiarezza, grammatica, tono e scorrevolezza preservando significato e stile originali."
+      }
     }
   },
   "chat": {
@@ -265,7 +279,10 @@
       "open": "Apri una nuova diramazione",
       "source": "Apri la chat originale",
       "title": "{{title}} — diramazione",
-      "error": "Impossibile creare la diramazione della chat."
+      "error": "Impossibile creare la diramazione della chat.",
+      "banner_from": "Ramo · Da «{{title}}»",
+      "banner_generic": "Chat ramificata",
+      "divider": "Il nuovo ramo continua qui"
     },
     "voice_live": "IN DIRETTA",
     "placeholder": "Chiedi qualsiasi cosa a HeraAi...",
@@ -472,6 +489,33 @@
       "translate_tooltip": "Traduci il testo o l'immagine selezionati",
       "summarize_tooltip": "Riassumi il contenuto",
       "explain_tooltip": "Spiega il contenuto"
+    },
+    "auto_clean": {
+      "summary_off": "Pulizia auto: Disattiva",
+      "summary_active": "Pulizia auto: {{days}} giorni",
+      "starred_protected": "Preferite protette",
+      "status_on": "Attiva",
+      "status_off": "Off",
+      "off": "Off",
+      "days": "{{count}} g",
+      "hint": "Le chat senza stella inattive oltre questo periodo vengono rimosse automaticamente. Le chat con stella sono sempre protette.",
+      "cleaned": "{{count}} chat scadute eliminate."
+    },
+    "tags": {
+      "all": "Tutto",
+      "manage": "Gestisci etichette",
+      "add": "Aggiungi",
+      "custom_placeholder": "Etichetta personalizzata…",
+      "presets": {
+        "work": "Lavoro",
+        "code": "Codice",
+        "finance": "Finanza",
+        "research": "Ricerca",
+        "personal": "Personale"
+      }
+    },
+    "context_budget": {
+      "tooltip": "Contesto stimato: ~{{used}} / {{limit}} token ({{percent}}%)"
     }
   },
   "changelog": {

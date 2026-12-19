@@ -213,11 +213,25 @@
       "accent_color": "强调色",
       "custom_accent_color": "自定义强调色",
       "sources_title": "显示来源",
-      "sources_description": "在研究类回答下方显示可点击的来源卡片。回答中的引用标记保持不变。"
+      "sources_description": "在研究类回答下方显示可点击的来源卡片。回答中的引用标记保持不变。",
+      "auto_clean_title": "自动清理历史记录",
+      "auto_clean_description": "在所选期限后自动移除未加星标的旧对话。已加星标的对话始终保留。"
     },
     "ai": {
       "system_prompt_title": "系统提示词（角色）",
-      "system_prompt_placeholder": "示例：你是一位资深软件架构师。始终清晰地解释代码，并给出简洁的回答。"
+      "system_prompt_placeholder": "示例：你是一位资深软件架构师。始终清晰地解释代码，并给出简洁的回答。",
+      "presets": {
+        "default_label": "均衡",
+        "default_prompt": "你是一名乐于助人、准确且清晰的AI助手。请根据问题提供条理分明的回答。",
+        "coder_label": "代码专家",
+        "coder_prompt": "你是一名资深软件工程师。请提供简洁、可投入生产的优质代码，并简要说明技术要点与边界情况。",
+        "finance_label": "金融分析",
+        "finance_prompt": "你是一名经验丰富的金融分析师。请客观清晰地解释概念、风险、指标与权衡，不要提供个人投资建议。",
+        "summarizer_label": "摘要",
+        "summarizer_prompt": "你擅长精炼总结。请将长内容提炼为清晰的要点，突出关键事实、决策与待办事项。",
+        "editor_label": "编辑",
+        "editor_prompt": "你是一名细致的文字编辑。请在保留原意与语气的前提下，提升表达清晰度、语法准确性、语气与流畅度。"
+      }
     }
   },
   "chat": {
@@ -265,7 +279,10 @@
       "open": "打开新分支",
       "source": "打开原始对话",
       "title": "{{title}} — 分支",
-      "error": "无法创建对话分支。"
+      "error": "无法创建对话分支。",
+      "banner_from": "分支 · 来自“{{title}}”",
+      "banner_generic": "分支对话",
+      "divider": "新分支从此处继续"
     },
     "voice_live": "实时",
     "placeholder": "向 HeraAi 提问…",
@@ -472,6 +489,33 @@
       "translate_tooltip": "翻译选中的文字或图片",
       "summarize_tooltip": "总结内容",
       "explain_tooltip": "解释内容"
+    },
+    "auto_clean": {
+      "summary_off": "自动清理：关闭",
+      "summary_active": "自动清理：{{days}} 天",
+      "starred_protected": "保留星标",
+      "status_on": "开启",
+      "status_off": "关闭",
+      "off": "关闭",
+      "days": "{{count}}天",
+      "hint": "超过此时长未活动的非星标对话将被自动移除。星标对话始终受保护。",
+      "cleaned": "已清理 {{count}} 个过期对话。"
+    },
+    "tags": {
+      "all": "全部",
+      "manage": "管理标签",
+      "add": "添加",
+      "custom_placeholder": "自定义标签…",
+      "presets": {
+        "work": "工作",
+        "code": "代码",
+        "finance": "金融",
+        "research": "研究",
+        "personal": "个人"
+      }
+    },
+    "context_budget": {
+      "tooltip": "预估上下文：约 {{used}} / {{limit}} tokens ({{percent}}%)"
     }
   },
   "changelog": {

@@ -48,6 +48,7 @@ export const MODEL_CATALOG = Object.freeze([
   geminiModel('gemini-3.5-flash-lite', 'Gemini 3.5 Flash Lite', 'fast', { quality: 2, coding: 2 }),
   geminiModel('gemini-3.6-flash', 'Gemini 3.6 Flash', 'medium', { quality: 3, coding: 3 }),
   geminiModel('gemini-4-hydrogen', 'Gemini 4 Hydrogen', 'slow', { quality: 5, coding: 4 }),
+  geminiModel('gemini-helium', 'Gemini Helium', 'fast', { quality: 5, coding: 5 }),
   {
     key: `${PROVIDERS.OPENROUTER}:nvidia/nemotron-3.5-lightning:free`,
     provider: PROVIDERS.OPENROUTER,

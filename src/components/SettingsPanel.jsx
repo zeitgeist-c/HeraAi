@@ -25,6 +25,8 @@ import { testKey } from '../lib/api'
 import { getKeys, addKey, removeKey, setPrimary, getRawKey, updateKeyMetadata } from '../lib/keyManager'
 import SyncPanel from './SyncPanel'
 import QuickCommandSettings from './QuickCommandSettings'
+import { HISTORY_RETENTION_OPTIONS, normalizeHistoryRetentionDays } from '../lib/historyRetention'
+import { ROLE_PRESETS } from '../lib/rolePresets'
 
 
 const KEY_PROVIDERS = [
@@ -98,6 +100,9 @@ function SettingsPanel({ onSave, currentConfig, onClose, currentModel, quickComm
   const [systemInstruction, setSystemInstruction] = useState(currentConfig?.systemInstruction || '')
   const [selectedLanguage, setSelectedLanguage] = useState(currentConfig?.language || 'en')
   const [showSources, setShowSources] = useState(currentConfig?.showSources === true)
+  const [autoCleanHistoryDays, setAutoCleanHistoryDays] = useState(
+    normalizeHistoryRetentionDays(currentConfig?.autoCleanHistoryDays),
+  )
   const [apiKeyUsageMode, setApiKeyUsageMode] = useState(
     currentConfig?.apiKeyUsageMode === 'balanced_rotation' ? 'balanced_rotation' : 'primary',
   )
@@ -286,6 +291,7 @@ function SettingsPanel({ onSave, currentConfig, onClose, currentModel, quickComm
       customPrimaryColor,
       language: selectedLanguage,
       showSources,
+      autoCleanHistoryDays: normalizeHistoryRetentionDays(autoCleanHistoryDays),
       apiKeyUsageMode,
     }
 
@@ -679,10 +685,87 @@ function SettingsPanel({ onSave, currentConfig, onClose, currentModel, quickComm
                 </button>
               </div>
 
+              <div className="flex flex-col gap-3 rounded-xl border border-border/70 bg-secondary/35 p-3">
+                <div className="flex items-center justify-between gap-4">
+                  <div className="min-w-0">
+                    <span className="block text-xs font-semibold text-foreground">
+                      {t('setup.general.auto_clean_title')}
+                    </span>
+                    <span className="mt-1 block text-[11px] leading-relaxed text-muted-foreground">
+                      {t('setup.general.auto_clean_description')}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    role="switch"
+                    data-testid="settings-auto-clean-switch"
+                    aria-checked={autoCleanHistoryDays > 0}
+                    aria-label={t('setup.general.auto_clean_title')}
+                    onClick={() => setAutoCleanHistoryDays(current => current > 0 ? 0 : 30)}
+                    className={`relative h-6 w-11 shrink-0 rounded-full border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background ${
+                      autoCleanHistoryDays > 0
+                        ? 'border-primary bg-primary'
+                        : 'border-border bg-muted/80'
+                    }`}
+                  >
+                    <span
+                      className={`pointer-events-none absolute left-0.5 top-0.5 h-5 w-5 rounded-full bg-white shadow-sm ring-1 ring-black/5 transition-transform duration-200 ${
+                        autoCleanHistoryDays > 0 ? 'translate-x-5' : 'translate-x-0'
+                      }`}
+                    />
+                  </button>
+                </div>
+                {autoCleanHistoryDays > 0 && (
+                  <div className="grid grid-cols-3 gap-2">
+                    {HISTORY_RETENTION_OPTIONS.filter(days => days > 0).map(days => {
+                      const isActive = autoCleanHistoryDays === days
+                      return (
+                        <button
+                          key={days}
+                          type="button"
+                          data-testid={`settings-auto-clean-${days}`}
+                          aria-pressed={isActive}
+                          onClick={() => setAutoCleanHistoryDays(days)}
+                          className={`min-h-8 rounded-lg border px-2 text-[11px] font-medium transition-colors ${
+                            isActive
+                              ? 'border-primary/40 bg-primary/15 text-primary'
+                              : 'border-border/80 bg-background/50 text-muted-foreground hover:bg-secondary hover:text-foreground'
+                          }`}
+                        >
+                          {t('chat.auto_clean.days', { count: days })}
+                        </button>
+                      )
+                    })}
+                  </div>
+                )}
+              </div>
+
               <div className="flex flex-col gap-3">
                 <label className="flex items-center gap-2 text-xs font-semibold text-foreground">
                   {t('setup.ai.system_prompt_title')}
                 </label>
+                <div data-testid="role-presets" className="flex flex-wrap gap-1.5">
+                  {ROLE_PRESETS.map(preset => {
+                    const presetPrompt = t(preset.promptKey)
+                    const isActive = systemInstruction.trim() === presetPrompt.trim()
+                    return (
+                      <button
+                        key={preset.id}
+                        type="button"
+                        data-testid={`role-preset-${preset.id}`}
+                        aria-pressed={isActive}
+                        onClick={() => setSystemInstruction(presetPrompt)}
+                        className={`rounded-full border px-2.5 py-1 text-[11px] font-medium transition-colors ${
+                          isActive
+                            ? 'border-primary/40 bg-primary/15 text-primary'
+                            : 'border-border/75 bg-background/60 text-muted-foreground hover:bg-secondary hover:text-foreground'
+                        }`}
+                      >
+                        {t(preset.labelKey)}
+                      </button>
+                    )
+                  })}
+                </div>
                 <textarea
                   data-testid="system-instruction-input"
                   value={systemInstruction}

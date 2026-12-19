@@ -413,4 +413,84 @@ describe('session management UI', () => {
     await waitFor(() => expect(confirmButton).toHaveFocus())
     expect(screen.getByRole('button', { name: 'Cancel' })).not.toHaveFocus()
   })
+
+  it('shows auto-clean retention controls and branch icon in HistoryOverlay', () => {
+    const onChangeAutoCleanHistoryDays = vi.fn()
+    render(
+      <HistoryOverlay
+        sessions={[
+          {
+            id: 'branched-1',
+            title: 'Branch chat',
+            updatedAt: 900,
+            isStarred: false,
+            branchFrom: { sessionId: 'star-new', messageId: 'm1', sourceTitle: 'Star new' },
+            messages: [{ id: 'u1', role: 'user', content: 'hi' }],
+          },
+        ]}
+        activeSessionId="branched-1"
+        autoCleanHistoryDays={30}
+        onChangeAutoCleanHistoryDays={onChangeAutoCleanHistoryDays}
+        onSelect={vi.fn()}
+        onDelete={vi.fn()}
+        onRename={vi.fn()}
+        onToggleStar={vi.fn()}
+        onRequestBulkDelete={vi.fn()}
+        onClose={vi.fn()}
+      />,
+    )
+
+    expect(screen.getByTestId('history-branch-icon')).toBeInTheDocument()
+    expect(screen.getByTestId('auto-clean-bar')).toBeInTheDocument()
+    fireEvent.click(screen.getByTestId('auto-clean-toggle'))
+    expect(screen.getByTestId('auto-clean-option-30')).toHaveAttribute('aria-pressed', 'true')
+    fireEvent.click(screen.getByTestId('auto-clean-option-7'))
+    expect(onChangeAutoCleanHistoryDays).toHaveBeenCalledWith(7)
+  })
+
+  it('filters sessions by tag and lets the user toggle preset or custom tags', () => {
+    const onUpdateTags = vi.fn()
+    render(
+      <HistoryOverlay
+        sessions={[
+          {
+            id: 't1',
+            title: 'Budget Q4',
+            updatedAt: 900,
+            isStarred: false,
+            tags: ['finance'],
+            messages: [{ id: 'u1', role: 'user', content: 'hi' }],
+          },
+          {
+            id: 't2',
+            title: 'Refactor notes',
+            updatedAt: 800,
+            isStarred: false,
+            tags: ['code'],
+            messages: [{ id: 'u2', role: 'user', content: 'hello' }],
+          },
+        ]}
+        activeSessionId="t1"
+        onUpdateTags={onUpdateTags}
+        onSelect={vi.fn()}
+        onDelete={vi.fn()}
+        onRename={vi.fn()}
+        onToggleStar={vi.fn()}
+        onRequestBulkDelete={vi.fn()}
+        onClose={vi.fn()}
+      />,
+    )
+
+    expect(screen.getByTestId('history-tag-filters')).toBeInTheDocument()
+    fireEvent.click(screen.getByTestId('history-tag-filter-finance'))
+    expect(screen.getByText('Budget Q4')).toBeInTheDocument()
+    expect(screen.queryByText('Refactor notes')).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByTestId('session-tag-button'))
+    expect(screen.getByTestId('session-tag-editor')).toBeInTheDocument()
+    const input = screen.getByTestId('session-custom-tag-input')
+    fireEvent.change(input, { target: { value: 'Q4' } })
+    fireEvent.keyDown(input, { key: 'Enter' })
+    expect(onUpdateTags).toHaveBeenCalledWith('t1', ['finance', 'Q4'])
+  })
 })

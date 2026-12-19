@@ -213,11 +213,25 @@
       "accent_color": "アクセントカラー",
       "custom_accent_color": "カスタムアクセントカラー",
       "sources_title": "ソースを表示",
-      "sources_description": "調査回答の下にクリック可能なソースカードを表示します。回答内の引用マーカーは変わりません。"
+      "sources_description": "調査回答の下にクリック可能なソースカードを表示します。回答内の引用マーカーは変わりません。",
+      "auto_clean_title": "履歴の自動クリーンアップ",
+      "auto_clean_description": "選択した期間を過ぎたスターなしの古いチャットを自動で削除します。スター付きチャットは常に保護されます。"
     },
     "ai": {
       "system_prompt_title": "システムプロンプト(役割)",
-      "system_prompt_placeholder": "例: あなたはシニアソフトウェアアーキテクトです。常にコードをわかりやすく説明し、簡潔に回答してください。"
+      "system_prompt_placeholder": "例: あなたはシニアソフトウェアアーキテクトです。常にコードをわかりやすく説明し、簡潔に回答してください。",
+      "presets": {
+        "default_label": "バランス",
+        "default_prompt": "あなたは親切で正確かつ分かりやすいAIアシスタントです。質問に合わせて整理された回答をしてください。",
+        "coder_label": "コード専門家",
+        "coder_prompt": "あなたはシニアソフトウェアエンジニアです。簡潔で本番対応のクリーンなコードを示し、技術的な要点とエッジケースを説明してください。",
+        "finance_label": "金融アナリスト",
+        "finance_prompt": "あなたは経験豊富な金融アナリストです。個人向けの投資助言は行わず、金融概念・リスク・指標・トレードオフを客観的に説明してください。",
+        "summarizer_label": "要約",
+        "summarizer_prompt": "あなたは簡潔な要約係です。長い内容を重要な事実・決定事項・アクション項目に絞って箇条書きで整理してください。",
+        "editor_label": "編集者",
+        "editor_prompt": "あなたは丁寧な編集者です。元の意味と口調を保ちながら、明確さ・文法・トーン・文章の流れを改善してください。"
+      }
     }
   },
   "chat": {
@@ -265,7 +279,10 @@
       "open": "新しい分岐を開く",
       "source": "元のチャットを開く",
       "title": "{{title}} — 分岐",
-      "error": "チャットの分岐を作成できませんでした。"
+      "error": "チャットの分岐を作成できませんでした。",
+      "banner_from": "ブランチ · 「{{title}}」から",
+      "banner_generic": "分岐したチャット",
+      "divider": "新しいブランチはここから続きます"
     },
     "voice_live": "ライブ",
     "placeholder": "HeraAi に何でも聞いてください…",
@@ -472,6 +489,33 @@
       "translate_tooltip": "選択したテキストまたは画像を翻訳",
       "summarize_tooltip": "内容を要約",
       "explain_tooltip": "内容を解説"
+    },
+    "auto_clean": {
+      "summary_off": "自動削除: オフ",
+      "summary_active": "自動削除: {{days}}日",
+      "starred_protected": "スター付きは保護",
+      "status_on": "オン",
+      "status_off": "オフ",
+      "off": "オフ",
+      "days": "{{count}}日",
+      "hint": "この期間以上操作のないスターなしのチャットを自動で削除します。スター付きは常に保護されます。",
+      "cleaned": "期限切れのチャットを{{count}}件削除しました。"
+    },
+    "tags": {
+      "all": "すべて",
+      "manage": "タグを管理",
+      "add": "追加",
+      "custom_placeholder": "カスタムタグ…",
+      "presets": {
+        "work": "仕事",
+        "code": "コード",
+        "finance": "金融",
+        "research": "調査",
+        "personal": "個人"
+      }
+    },
+    "context_budget": {
+      "tooltip": "推定コンテキスト: 約 {{used}} / {{limit}} トークン ({{percent}}%)"
     }
   },
   "changelog": {

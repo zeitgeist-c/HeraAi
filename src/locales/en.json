@@ -213,11 +213,25 @@
       "accent_color": "Accent Color",
       "custom_accent_color": "Custom accent color",
       "sources_title": "Show Sources",
-      "sources_description": "Show clickable source cards below research answers. Citation markers in the answer remain unchanged."
+      "sources_description": "Show clickable source cards below research answers. Citation markers in the answer remain unchanged.",
+      "auto_clean_title": "Auto-Clean History",
+      "auto_clean_description": "Automatically remove older unstarred chats after the selected period. Starred chats are always kept."
     },
     "ai": {
       "system_prompt_title": "System Prompt (Role)",
-      "system_prompt_placeholder": "Example: You are a senior software architect. Always explain the code clearly and give concise answers."
+      "system_prompt_placeholder": "Example: You are a senior software architect. Always explain the code clearly and give concise answers.",
+      "presets": {
+        "default_label": "Balanced",
+        "default_prompt": "You are a helpful, accurate, and clear AI assistant. Give well-structured answers tailored to the user’s question.",
+        "coder_label": "Code Expert",
+        "coder_prompt": "You are a senior software engineer. Provide clean, minimal, production-ready code with concise technical explanations and highlight edge cases.",
+        "finance_label": "Finance Analyst",
+        "finance_prompt": "You are an experienced financial analyst. Explain financial concepts, risks, ratios, and trade-offs objectively and clearly without giving personal investment advice.",
+        "summarizer_label": "Summarizer",
+        "summarizer_prompt": "You are a concise summarizer. Distill long content into crisp bullet points highlighting key facts, decisions, and action items.",
+        "editor_label": "Editor",
+        "editor_prompt": "You are a careful writing editor. Improve clarity, grammar, tone, and flow while preserving the original meaning and voice."
+      }
     }
   },
   "chat": {
@@ -265,7 +279,10 @@
       "open": "Open a new branch",
       "source": "Open original chat",
       "title": "{{title}} — branch",
-      "error": "The chat branch could not be created."
+      "error": "The chat branch could not be created.",
+      "banner_from": "Branch · From \"{{title}}\"",
+      "banner_generic": "Branched chat",
+      "divider": "New branch continues here"
     },
     "placeholder": "Ask HeraAi anything...",
     "ai_disclaimer": "AI can make mistakes.\nPlease double-check important info.",
@@ -472,6 +489,33 @@
       "translate_tooltip": "Translate selected text or image",
       "summarize_tooltip": "Summarize the content",
       "explain_tooltip": "Explain the content"
+    },
+    "auto_clean": {
+      "summary_off": "Auto-clean: Off",
+      "summary_active": "Auto-clean: {{days}} days",
+      "starred_protected": "Starred kept",
+      "status_on": "On",
+      "status_off": "Off",
+      "off": "Off",
+      "days": "{{count}}d",
+      "hint": "Unstarred chats inactive longer than this period are removed automatically. Starred chats are always protected.",
+      "cleaned": "{{count}} expired chats cleaned up."
+    },
+    "tags": {
+      "all": "All",
+      "manage": "Manage tags",
+      "add": "Add",
+      "custom_placeholder": "Custom tag…",
+      "presets": {
+        "work": "Work",
+        "code": "Code",
+        "finance": "Finance",
+        "research": "Research",
+        "personal": "Personal"
+      }
+    },
+    "context_budget": {
+      "tooltip": "Estimated context: ~{{used}} / {{limit}} tokens ({{percent}}%)"
     }
   },
   "changelog": {

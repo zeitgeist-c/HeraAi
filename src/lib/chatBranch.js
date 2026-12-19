@@ -20,7 +20,11 @@ function isIdentifier(value) {
 
 export function normalizeBranchOrigin(value) {
   if (!isIdentifier(value?.sessionId) || !isIdentifier(value?.messageId)) return null
-  return { sessionId: String(value.sessionId), messageId: String(value.messageId) }
+  const normalized = { sessionId: String(value.sessionId), messageId: String(value.messageId) }
+  if (typeof value?.sourceTitle === 'string' && value.sourceTitle.trim()) {
+    normalized.sourceTitle = value.sourceTitle.trim()
+  }
+  return normalized
 }
 
 function getBranchContext(messages) {
@@ -39,7 +43,8 @@ function getBranchContext(messages) {
 }
 
 export function createChatBranch(session, messageId, { title, createId = () => globalThis.crypto.randomUUID(), now = Date.now() } = {}) {
-  const branchFrom = normalizeBranchOrigin({ sessionId: session?.id, messageId })
+  const sourceTitle = typeof session?.title === 'string' ? session.title.trim() : ''
+  const branchFrom = normalizeBranchOrigin({ sessionId: session?.id, messageId, sourceTitle })
   if (!branchFrom || !Array.isArray(session?.messages)) return null
 
   const branchPoint = session.messages.findIndex(message => String(message?.id) === branchFrom.messageId)
@@ -81,6 +86,7 @@ export function createChatBranch(session, messageId, { title, createId = () => g
     createdAt: now,
     updatedAt: now,
     branchFrom,
+    branchOriginCount: messages.length,
     messages,
     ...getBranchContext(history),
   }

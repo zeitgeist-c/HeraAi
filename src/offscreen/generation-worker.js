@@ -4,6 +4,8 @@ import { configureModelCatalog } from '../lib/models.js'
 
 export const SNAPSHOT_THROTTLE_MS = 150
 export const HEARTBEAT_INTERVAL_MS = 15_000
+export const STREAM_IDLE_TIMEOUT_MS = 180_000
+export const MAX_GENERATION_DURATION_MS = 10 * 60 * 1000
 
 const DEFAULT_ERROR_CODE = 'generation_failed'
 
@@ -272,10 +274,24 @@ export function createGenerationWorkerRuntime({
     })
     job.heartbeatTimer = setIntervalFn(() => {
       if (job.terminal) return
+      const currentTime = now()
+      const uptimeMs = Math.max(0, currentTime - job.workerStartedAt)
+      const idleMs = Math.max(0, currentTime - job.lastActivityAt)
+      if (uptimeMs >= MAX_GENERATION_DURATION_MS || idleMs >= STREAM_IDLE_TIMEOUT_MS) {
+        const timeoutError = new Error(
+          uptimeMs >= MAX_GENERATION_DURATION_MS
+            ? 'Generation exceeded maximum allowed duration'
+            : 'Generation stream idle timeout',
+        )
+        timeoutError.name = 'StreamTimeoutError'
+        finishWithError(job, timeoutError)
+        job.controller.abort()
+        return
+      }
       emit({
         kind: 'heartbeat',
         jobId: job.jobId,
-        uptimeMs: Math.max(0, now() - job.workerStartedAt),
+        uptimeMs,
       })
     }, HEARTBEAT_INTERVAL_MS)
 
@@ -287,6 +303,7 @@ export function createGenerationWorkerRuntime({
         if (event?.event === 'chunk') {
           const text = typeof event.data?.text === 'string' ? event.data.text : ''
           if (text) {
+            job.lastActivityAt = now()
             job.content += text
             job.snapshotDirty = true
             scheduleSnapshot(job)
@@ -295,6 +312,7 @@ export function createGenerationWorkerRuntime({
         }
 
         if (event?.event === 'sources') {
+          job.lastActivityAt = now()
           job.sources = normalizeSources(event.data?.sources)
           job.snapshotDirty = true
           scheduleSnapshot(job)
@@ -306,6 +324,7 @@ export function createGenerationWorkerRuntime({
             ? event.data.resolvedModel.trim()
             : ''
           if (resolvedModel && resolvedModel !== job.resolvedModel) {
+            job.lastActivityAt = now()
             job.resolvedModel = resolvedModel
             job.snapshotDirty = true
             emit({
@@ -377,6 +396,7 @@ export function createGenerationWorkerRuntime({
       flushTimer: null,
       heartbeatTimer: null,
       workerStartedAt: now(),
+      lastActivityAt: now(),
       cancelRequested: false,
       terminal: false,
       task: null,

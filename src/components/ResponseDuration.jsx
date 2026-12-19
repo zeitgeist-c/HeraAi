@@ -3,9 +3,9 @@ import { Timer } from 'lucide-react'
 
 import { formatDurationMs, getMessageDurationMs, isLiveDurationMessage } from '../lib/duration'
 
-function ResponseDuration({ message }) {
+function ResponseDuration({ message, isActiveGeneration = true }) {
   const [now, setNow] = useState(() => Date.now())
-  const live = isLiveDurationMessage(message)
+  const live = isActiveGeneration && isLiveDurationMessage(message)
 
   useEffect(() => {
     if (!live) return undefined
@@ -13,6 +13,7 @@ function ResponseDuration({ message }) {
     return () => window.clearInterval(timerId)
   }, [live, message?.id, message?.startedAt, message?.status])
 
+  if (!isActiveGeneration && message?.status !== 'done') return null
   const durationMs = getMessageDurationMs(message, now)
   if (durationMs == null) return null
   const text = formatDurationMs(durationMs, { live })

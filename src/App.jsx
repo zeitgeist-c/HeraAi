@@ -1,6 +1,6 @@
-import { useState, useEffect, useRef, useCallback, useLayoutEffect, useMemo } from 'react'
+import { Suspense, lazy, useState, useEffect, useRef, useCallback, useLayoutEffect, useMemo } from 'react'
 import { flushSync } from 'react-dom'
-import { Send, Square, Paperclip, Loader2, X, Languages, Lightbulb, Scissors, Globe, ScanText, Mic, Link2, TextAlignStart, ArrowUpToLine, ArrowDownToLine } from 'lucide-react'
+import { Send, Square, Paperclip, Loader2, X, Languages, Lightbulb, Scissors, Globe, ScanText, Mic, Link2, TextAlignStart, ArrowUpToLine, ArrowDownToLine, ArrowUpRight, GitBranch } from 'lucide-react'
 import { notifyError, notifySuccess } from './lib/notify'
 
 import { useTranslation } from 'react-i18next'
@@ -9,12 +9,16 @@ import SettingsPanel from './components/SettingsPanel'
 import AppHeader from './components/AppHeader'
 import ChatMessage from './components/ChatMessage'
 import HistoryOverlay from './components/HistoryOverlay'
-import StatsPanel from './components/StatsPanel'
-import ChangelogPanel from './components/ChangelogPanel'
 import WelcomeScreen from './components/WelcomeScreen'
 import ModelSelector from './components/ModelSelector'
 import ComposerContext from './components/ComposerContext'
 import { createChatBranch, normalizeBranchOrigin } from './lib/chatBranch'
+import { normalizeHistoryRetentionDays, partitionExpiredSessions } from './lib/historyRetention'
+import { normalizeSessionTags } from './lib/sessionTags'
+import { DEFAULT_CONTEXT_TOKEN_LIMIT, estimateContextUsage, formatTokenCount } from './lib/contextBudget'
+
+const StatsPanel = lazy(() => import('./components/StatsPanel'))
+const ChangelogPanel = lazy(() => import('./components/ChangelogPanel'))
 import { PAGE_CAPTURE_STORAGE_KEY } from './lib/pageCapture'
 import { getQuickCommandInputTypes, normalizeQuickCommands, QUICK_COMMANDS_KEY } from './lib/quickCommands'
 import { AttachmentGallery } from './components/ImageLightbox'
@@ -464,6 +468,7 @@ function normalizeSessionMetadata(session) {
     ...(shouldResetHiddenPromptTitle ? { title: i18n.t('chat.new_chat') } : {}),
     isTitleCustom: session.isTitleCustom === true,
     isStarred: session.isStarred === true,
+    tags: normalizeSessionTags(session.tags),
     syncPolicy: session.syncPolicy === 'local_only' ? 'local_only' : 'synced',
     activeAttachmentIds: Array.isArray(session.activeAttachmentIds) ? session.activeAttachmentIds : [],
     activeWebUrls: Array.isArray(session.activeWebUrls) ? session.activeWebUrls : [],
@@ -482,6 +487,9 @@ function applySessionMetadataPatch(session, metadataPatch = {}) {
     isStarred: Object.prototype.hasOwnProperty.call(metadataPatch, 'isStarred')
       ? metadataPatch.isStarred === true
       : normalizedSession.isStarred,
+    tags: Object.prototype.hasOwnProperty.call(metadataPatch, 'tags')
+      ? normalizeSessionTags(metadataPatch.tags)
+      : normalizedSession.tags,
   }
 }
 
@@ -514,6 +522,13 @@ function App() {
   const [requestContext, setRequestContext] = useState(DEFAULT_REQUEST_CONTEXT)
   const [quickCommands, setQuickCommands] = useState([])
   const [preparedCommand, setPreparedCommand] = useState(null)
+  const [justBranchedSessionId, setJustBranchedSessionId] = useState(null)
+  const branchHighlightTimerRef = useRef(null)
+  useEffect(() => () => {
+    if (branchHighlightTimerRef.current != null) {
+      window.clearTimeout(branchHighlightTimerRef.current)
+    }
+  }, [])
   const [isCropActive, setIsCropActive] = useState(false)
   const [selectedModel, setSelectedModel] = useState(DEFAULT_MODEL)
   const [selectedProvider, setSelectedProvider] = useState(DEFAULT_PROVIDER)
@@ -1279,6 +1294,21 @@ function App() {
     if (!currentSession) return
     void updateSessionMetadata(sessionId, {
       isStarred: currentSession.isStarred !== true,
+    }).catch(() => {
+      notifyError(t('chat.bulk_delete.save_error', {
+        defaultValue: 'Chat could not be updated.',
+      }))
+    })
+  }, [t, updateSessionMetadata])
+
+  const updateSessionTags = useCallback((sessionId, nextTags) => {
+    const currentSession = sessionsRef.current.find(session => session?.id === sessionId)
+    if (!currentSession) return
+    const normalized = normalizeSessionTags(nextTags)
+    void updateSessionMetadata(sessionId, {
+      tags: normalized,
+    }).then((saved) => {
+      if (saved) autoSyncSchedulerRef.current?.noteLocalChange()
     }).catch(() => {
       notifyError(t('chat.bulk_delete.save_error', {
         defaultValue: 'Chat could not be updated.',
@@ -2335,6 +2365,7 @@ function App() {
           'customPrimaryColor',
           'language',
           'showSources',
+          'autoCleanHistoryDays',
           'selectedText',
           'pendingPageUrl',
           QUICK_COMMANDS_KEY,
@@ -2358,6 +2389,7 @@ function App() {
         customPrimaryColor: result.customPrimaryColor || '#7c5cff',
         language: result.language || i18n.resolvedLanguage || i18n.language || 'en',
         showSources: result.showSources === true,
+        autoCleanHistoryDays: normalizeHistoryRetentionDays(result.autoCleanHistoryDays),
         apiKeyUsageMode: result.apiKeyUsageMode === 'balanced_rotation' ? 'balanced_rotation' : 'primary',
       }
       if (systemInstructionConfig.shouldPersist) {
@@ -2552,6 +2584,19 @@ function App() {
       nextSessions = authoritativeSessionRepair.sessions
       shouldPersistSessions = shouldPersistSessions || authoritativeSessionRepair.changed
 
+      let autoCleanedRemovedSessions = []
+      if (config.autoCleanHistoryDays > 0) {
+        const partitioned = partitionExpiredSessions(nextSessions, config.autoCleanHistoryDays, {
+          activeSessionId: nextActiveSessionId,
+          activeGenerationSessionId: generation?.sessionId || null,
+        })
+        if (partitioned.removedSessions.length > 0) {
+          nextSessions = partitioned.keptSessions
+          autoCleanedRemovedSessions = partitioned.removedSessions
+          shouldPersistSessions = true
+        }
+      }
+
       const repairedActiveSession = (
         nextSessions.find(session => session.id === nextActiveSessionId)
         || nextSessions[0]
@@ -2568,6 +2613,10 @@ function App() {
       setSessions(nextSessions)
       setMessages(nextMessages)
       setAttachments([])
+
+      if (autoCleanedRemovedSessions.length > 0) {
+        cleanupRemovedSessionAttachments(autoCleanedRemovedSessions, nextSessions)
+      }
 
       if (shouldPersistSessions) {
         void enqueueStorageWrite({ sessions: nextSessions, activeSessionId: nextActiveSessionId })
@@ -2640,6 +2689,14 @@ function App() {
         setAppConfig(previous => (
           previous && previous.language !== changes.language.newValue
             ? { ...previous, language: changes.language.newValue }
+            : previous
+        ))
+      }
+      if (changes.autoCleanHistoryDays) {
+        const nextDays = normalizeHistoryRetentionDays(changes.autoCleanHistoryDays.newValue)
+        setAppConfig(previous => (
+          previous && previous.autoCleanHistoryDays !== nextDays
+            ? { ...previous, autoCleanHistoryDays: nextDays }
             : previous
         ))
       }
@@ -2870,6 +2927,24 @@ function App() {
         status: visibleContent ? 'cancelled' : 'cancelled_empty',
       }))
       if (nextMessages?.length) void persistSessionMessages(generation.sessionId, nextMessages)
+    } else {
+      const targetSession = sessionsRef.current.find(session => session?.id === generation.sessionId)
+      if (targetSession && Array.isArray(targetSession.messages)) {
+        const nextMessages = targetSession.messages.flatMap(message => {
+          if (message?.id !== generation.assistantMessageId) return [message]
+          const existingContent = typeof message.content === 'string' && message.content
+            ? message.content
+            : visibleContent
+          if (!existingContent) return []
+          return [{ ...message, content: existingContent, status: 'cancelled' }]
+        })
+        const nextSessions = sessionsRef.current.map(session => (
+          session?.id === generation.sessionId ? { ...session, messages: nextMessages } : session
+        ))
+        sessionsRef.current = nextSessions
+        setSessions(nextSessions)
+        void persistSessionMessages(generation.sessionId, nextMessages)
+      }
     }
     setGenerating(true)
 
@@ -3020,8 +3095,19 @@ function App() {
 
     const session = sessionsRef.current.find(item => item.id === id)
     if (session) {
+      const activeGenForSession = activeGenerationRef.current
+      const repaired = repairStoredSessions([session], msgIdCounter, activeGenForSession, t('chat.new_chat'))
+      const targetSession = repaired.sessions[0] || session
+      if (repaired.changed) {
+        const nextSessions = sessionsRef.current.map(item => item.id === id ? targetSession : item)
+        sessionsRef.current = nextSessions
+        setSessions(nextSessions)
+        void enqueueStorageWrite({ sessions: nextSessions, activeSessionId: id })
+      } else {
+        void enqueueStorageWrite({ activeSessionId: id })
+      }
       activeSessionIdRef.current = id
-      messagesRef.current = session.messages || []
+      messagesRef.current = targetSession.messages || []
       setActiveSessionId(id)
       setMessages(messagesRef.current)
       setAttachments([])
@@ -3030,7 +3116,6 @@ function App() {
         setPreparedCommand(null)
       }
       stickToBottomOnNextRender()
-      void enqueueStorageWrite({ activeSessionId: id })
       if (
         isSwitchingSession
         && generation?.sessionId === id
@@ -3043,7 +3128,7 @@ function App() {
     }
     setShowBulkDeleteConfirm(false)
     setShowHistory(false)
-  }, [cancelActiveGeneration, enqueueStorageWrite, prepareGenerationPresentation, queueGenerationContent, setGenerating, stickToBottomOnNextRender, stopAssistantDisplayQueue])
+  }, [cancelActiveGeneration, enqueueStorageWrite, prepareGenerationPresentation, queueGenerationContent, setGenerating, stickToBottomOnNextRender, stopAssistantDisplayQueue, t])
 
   const openChatBranch = useCallback(async (message) => {
     if (isGeneratingRef.current || activeGenerationRef.current?.jobId) return
@@ -3076,12 +3161,21 @@ function App() {
       if (result.activate && activeSessionIdRef.current === sourceId && !activeGenerationRef.current?.jobId) {
         setInput('')
         loadSession(result.branch.id)
+        if (branchHighlightTimerRef.current != null) {
+          window.clearTimeout(branchHighlightTimerRef.current)
+        }
+        setJustBranchedSessionId(result.branch.id)
+        branchHighlightTimerRef.current = window.setTimeout(() => {
+          branchHighlightTimerRef.current = null
+          if (mountedRef.current) setJustBranchedSessionId(null)
+        }, 1600)
+        focusComposer()
       }
     } catch (error) {
       console.error('Chat branch creation failed', error)
       notifyError(t('chat.branch.error'))
     }
-  }, [loadSession, t, trackStructuralStorageWrite])
+  }, [focusComposer, loadSession, t, trackStructuralStorageWrite])
 
   const openBranchOrigin = useCallback(async (origin) => {
     try {
@@ -3335,6 +3429,33 @@ function App() {
       setIsBulkDeleting(false)
     }
   }, [cancelActiveGeneration, isBulkDeleting, stickToBottomOnNextRender, t, trackStructuralStorageWrite])
+
+  const applyAutoCleanHistory = useCallback((retentionDays, { notify = false } = {}) => {
+    const days = normalizeHistoryRetentionDays(retentionDays)
+    if (days === 0) return 0
+    const { keptSessions, removedSessions } = partitionExpiredSessions(sessionsRef.current, days, {
+      activeSessionId: activeSessionIdRef.current,
+      activeGenerationSessionId: activeGenerationRef.current?.sessionId || null,
+    })
+    if (removedSessions.length === 0) return 0
+    sessionsRef.current = keptSessions
+    setSessions(keptSessions)
+    void enqueueStorageWrite({ sessions: keptSessions })
+    cleanupRemovedSessionAttachments(removedSessions, keptSessions)
+    autoSyncSchedulerRef.current?.noteLocalChange()
+    if (notify) {
+      notifySuccess(t('chat.auto_clean.cleaned', { count: removedSessions.length }))
+    }
+    return removedSessions.length
+  }, [enqueueStorageWrite, t])
+
+  const handleChangeAutoCleanHistoryDays = useCallback((days) => {
+    const normalized = normalizeHistoryRetentionDays(days)
+    setAppConfig(previous => (previous ? { ...previous, autoCleanHistoryDays: normalized } : previous))
+    void enqueueStorageWrite({ autoCleanHistoryDays: normalized })
+    autoSyncSchedulerRef.current?.noteLocalChange()
+    applyAutoCleanHistory(normalized, { notify: true })
+  }, [applyAutoCleanHistory, enqueueStorageWrite])
 
   const handleExport = useCallback(() => {
     if (sessions.length === 0) {
@@ -4922,11 +5043,14 @@ function App() {
         onRename={renameSession}
         onToggleStar={toggleStarSession}
         onToggleSyncPolicy={toggleSessionSyncPolicy}
+        onUpdateTags={updateSessionTags}
         onRequestBulkDelete={requestBulkDelete}
         bulkDeleteOpen={showBulkDeleteConfirm}
         onCancelBulkDelete={() => setShowBulkDeleteConfirm(false)}
         onConfirmBulkDelete={deleteUnstarredSessions}
         isBulkDeleting={isBulkDeleting}
+        autoCleanHistoryDays={appConfig?.autoCleanHistoryDays ?? 0}
+        onChangeAutoCleanHistoryDays={handleChangeAutoCleanHistoryDays}
         onClose={() => {
           setShowBulkDeleteConfirm(false)
           setShowHistory(false)
@@ -4936,11 +5060,19 @@ function App() {
   }
 
   if (showStats) {
-    return <StatsPanel onClose={() => setShowStats(false)} />
+    return (
+      <Suspense fallback={null}>
+        <StatsPanel onClose={() => setShowStats(false)} />
+      </Suspense>
+    )
   }
 
   if (showChangelog) {
-    return <ChangelogPanel onClose={() => setShowChangelog(false)} />
+    return (
+      <Suspense fallback={null}>
+        <ChangelogPanel onClose={() => setShowChangelog(false)} />
+      </Suspense>
+    )
   }
 
   const isWelcomeOnly = (
@@ -4953,11 +5085,24 @@ function App() {
   const activeSessionTitle = currentSession?.title
     || t('chat.new_chat')
   const branchOrigin = normalizeBranchOrigin(currentSession?.branchFrom)
-  const hasBranchOrigin = branchOrigin && sessions.some(session => String(session.id) === branchOrigin.sessionId)
+  const branchParentSession = branchOrigin
+    ? sessions.find(session => String(session.id) === branchOrigin.sessionId)
+    : null
+  const hasBranchOrigin = Boolean(branchParentSession)
+  const branchSourceTitle = branchParentSession?.title || branchOrigin?.sourceTitle || ''
+  const branchOriginCount = Number.isInteger(currentSession?.branchOriginCount) && currentSession.branchOriginCount > 0
+    ? currentSession.branchOriginCount
+    : 0
   const firstUserMessageIndex = messages.findIndex(message => message.role === 'user')
   const visibleInput = requestContext.excludedUrls.reduce((text, url) => (
     listPublicUrls(text).includes(url) ? removePublicUrlFromText(text, url) : text
   ), input)
+  const contextBudget = estimateContextUsage({
+    messages: isWelcomeOnly ? [] : messages,
+    draftText: visibleInput,
+    systemInstruction: appConfig?.systemInstruction || '',
+    limitTokens: DEFAULT_CONTEXT_TOKEN_LIMIT,
+  })
   const previewText = preparedCommand ? appendToInputValue(preparedCommand.prompt, visibleInput) : visibleInput
   const requestPreview = selectRequestContext({
     text: previewText,
@@ -5053,10 +5198,36 @@ function App() {
         onSearchNext={() => stepChatSearch(1)}
         onCloseSearch={closeChatSearch}
       />
-      {hasBranchOrigin && (
-        <button type="button" className="self-start px-4 py-1 text-xs text-primary hover:underline" disabled={isGenerating} onClick={() => void openBranchOrigin(branchOrigin)}>
-          {t('chat.branch.source')}
-        </button>
+      {branchOrigin && (
+        <div
+          data-testid="branch-banner"
+          className={`flex shrink-0 items-center justify-between gap-2 border-b border-primary/20 px-3 py-1.5 text-[11px] transition-colors duration-500 ${
+            justBranchedSessionId === activeSessionId
+              ? 'bg-primary/20'
+              : 'bg-primary/[0.06]'
+          }`}
+        >
+          <span className="flex min-w-0 items-center gap-1.5 text-foreground">
+            <GitBranch className="h-3.5 w-3.5 shrink-0 text-primary" />
+            <span className="truncate font-medium">
+              {branchSourceTitle
+                ? t('chat.branch.banner_from', { title: branchSourceTitle })
+                : t('chat.branch.banner_generic')}
+            </span>
+          </span>
+          {hasBranchOrigin && (
+            <button
+              type="button"
+              data-testid="branch-return-button"
+              className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-primary/25 bg-background/70 px-2 py-0.5 text-[11px] font-medium text-primary transition-colors hover:bg-primary/10 disabled:opacity-50"
+              disabled={isGenerating}
+              onClick={() => void openBranchOrigin(branchOrigin)}
+            >
+              <span>{t('chat.branch.source')}</span>
+              <ArrowUpRight className="h-3 w-3 shrink-0" />
+            </button>
+          )}
+        </div>
       )}
 
       {showSettings && (
@@ -5071,6 +5242,9 @@ function App() {
               setAppConfig(newConfig)
               applyTheme(newConfig.theme, newConfig.customPrimaryColor)
               setShowSettings(false)
+              if (newConfig.autoCleanHistoryDays > 0) {
+                applyAutoCleanHistory(newConfig.autoCleanHistoryDays, { notify: true })
+              }
               // The settings write touches synced keys: automatic sync with a short delay.
               autoSyncSchedulerRef.current?.noteLocalChange()
             }}
@@ -5103,22 +5277,45 @@ function App() {
         ) : (
           <div className="mx-auto w-full max-w-3xl space-y-3 px-4 py-5 pb-8">
             {messages.map((msg, idx) => {
+              const isActiveMsgGeneration = Boolean(
+                isGenerating
+                && activeGenerationRef.current?.sessionId === activeSessionId
+                && activeGenerationRef.current?.assistantMessageId === msg.id,
+              )
+              const showBranchDivider = Boolean(branchOrigin && branchOriginCount > 0 && idx === branchOriginCount - 1)
               return (
-                <ChatMessage
-                  key={msg.id ?? idx}
-                  message={msg}
-                  searchMatch={chatSearchOpen && chatSearchMatchIds.includes(msg.id)}
-                  searchCurrent={msg.id != null && msg.id === currentChatSearchId}
-                  onEdit={handleEditMessage}
-                  onRetry={handleRetryMessage}
-                  onBranch={firstUserMessageIndex >= 0 && idx >= firstUserMessageIndex ? openChatBranch : undefined}
-                  branchDisabled={isGenerating}
-                  retryModels={localizedModelCatalog}
-                  modelLabels={localizedModelLabels}
-                  currentModel={selectedModel}
-                  retryDisabled={isGenerating}
-                  showSources={appConfig.showSources}
-                />
+                <div key={msg.id ?? idx} className="space-y-3">
+                  <ChatMessage
+                    message={msg}
+                    searchMatch={chatSearchOpen && chatSearchMatchIds.includes(msg.id)}
+                    searchCurrent={msg.id != null && msg.id === currentChatSearchId}
+                    onEdit={handleEditMessage}
+                    onRetry={handleRetryMessage}
+                    onBranch={firstUserMessageIndex >= 0 && idx >= firstUserMessageIndex ? openChatBranch : undefined}
+                    branchDisabled={isGenerating}
+                    retryModels={localizedModelCatalog}
+                    modelLabels={localizedModelLabels}
+                    currentModel={selectedModel}
+                    retryDisabled={isGenerating}
+                    showSources={appConfig.showSources}
+                    isActiveGeneration={isActiveMsgGeneration}
+                  />
+                  {showBranchDivider && (
+                    <div
+                      data-testid="branch-divider"
+                      role="separator"
+                      aria-label={t('chat.branch.divider')}
+                      className="flex items-center gap-2 py-1"
+                    >
+                      <span className="h-px flex-1 border-t border-dashed border-primary/35" />
+                      <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-primary/25 bg-primary/[0.08] px-2.5 py-0.5 text-[10px] font-medium text-primary">
+                        <GitBranch className="h-3 w-3 shrink-0" />
+                        <span>{t('chat.branch.divider')}</span>
+                      </span>
+                      <span className="h-px flex-1 border-t border-dashed border-primary/35" />
+                    </div>
+                  )}
+                </div>
               )
             })}
           </div>
@@ -5398,13 +5595,42 @@ function App() {
           </div>
         </div>
         <div data-testid="composer-meta" className="mt-1.5 flex min-w-0 items-center justify-between gap-2">
-          <ModelSelector
-            selectedModel={selectedModel}
-            selectedProvider={selectedProvider}
-            models={localizedModelCatalog}
-            modelLabels={localizedModelLabels}
-            onModelChange={handleModelChange}
-          />
+          <div className="flex min-w-0 shrink-0 items-center gap-1.5">
+            <ModelSelector
+              selectedModel={selectedModel}
+              selectedProvider={selectedProvider}
+              models={localizedModelCatalog}
+              modelLabels={localizedModelLabels}
+              onModelChange={handleModelChange}
+            />
+            <span
+              data-testid="context-token-meter"
+              title={t('chat.context_budget.tooltip', {
+                used: contextBudget.usedTokens.toLocaleString(),
+                limit: contextBudget.limitTokens.toLocaleString(),
+                percent: contextBudget.percent,
+              })}
+              className={`inline-flex h-7 shrink-0 items-center gap-1 rounded-lg border px-2 text-[10px] font-medium tabular-nums ${
+                contextBudget.level === 'danger'
+                  ? 'border-destructive/40 bg-destructive/10 text-destructive'
+                  : contextBudget.level === 'warning'
+                    ? 'border-amber-500/40 bg-amber-500/10 text-amber-600 dark:text-amber-400'
+                    : 'border-border/70 bg-secondary/45 text-muted-foreground'
+              }`}
+            >
+              <span
+                aria-hidden="true"
+                className={`h-1.5 w-1.5 shrink-0 rounded-full ${
+                  contextBudget.level === 'danger'
+                    ? 'bg-destructive'
+                    : contextBudget.level === 'warning'
+                      ? 'bg-amber-500'
+                      : 'bg-muted-foreground/50'
+                }`}
+              />
+              <span>~{formatTokenCount(contextBudget.usedTokens)} / {formatTokenCount(contextBudget.limitTokens)}</span>
+            </span>
+          </div>
           <p data-testid="composer-disclaimer" className="min-w-0 flex-1 whitespace-pre-line text-right text-[11px] leading-tight text-muted-foreground/55" title={t('chat.ai_disclaimer')}>
             {t('chat.ai_disclaimer')}
           </p>

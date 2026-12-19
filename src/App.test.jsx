@@ -3686,6 +3686,7 @@ describe('HeraAi App', () => {
       'gemini-3.5-flash-lite',
       'gemini-3.6-flash',
       'gemini-4-hydrogen',
+      'gemini-helium',
       'nvidia/nemotron-3.5-lightning:free',
       'nvidia/nemotron-3.5-super-vl:free',
       ]);
@@ -4015,6 +4016,7 @@ describe('HeraAi App', () => {
       'gemini-3.5-flash-lite',
       'gemini-3.6-flash',
       'gemini-4-hydrogen',
+      'gemini-helium',
       'nvidia/nemotron-3.5-lightning:free',
       'nvidia/nemotron-3.5-super-vl:free',
       ]);

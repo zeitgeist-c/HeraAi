@@ -213,11 +213,25 @@
       "accent_color": "강조 색상",
       "custom_accent_color": "사용자 지정 강조 색상",
       "sources_title": "출처 표시",
-      "sources_description": "조사 답변 아래에 클릭 가능한 출처 카드를 표시합니다. 답변 본문의 인용 표시는 그대로 유지됩니다."
+      "sources_description": "조사 답변 아래에 클릭 가능한 출처 카드를 표시합니다. 답변 본문의 인용 표시는 그대로 유지됩니다.",
+      "auto_clean_title": "기록 자동 정리",
+      "auto_clean_description": "선택한 기간이 지난 별표 없는 오래된 대화를 자동으로 삭제합니다. 별표 표시된 대화는 항상 보호됩니다."
     },
     "ai": {
       "system_prompt_title": "시스템 프롬프트(역할)",
-      "system_prompt_placeholder": "예: 당신은 수석 소프트웨어 아키텍트입니다. 항상 코드를 명확하게 설명하고 간결하게 답하세요."
+      "system_prompt_placeholder": "예: 당신은 수석 소프트웨어 아키텍트입니다. 항상 코드를 명확하게 설명하고 간결하게 답하세요.",
+      "presets": {
+        "default_label": "균형형",
+        "default_prompt": "당신은 도움이 되고 정확하며 명확한 AI 어시스턴트입니다. 질문에 맞춰 체계적으로 답변하세요.",
+        "coder_label": "코드 전문가",
+        "coder_prompt": "당신은 시니어 소프트웨어 엔지니어입니다. 깔끔하고 간결하며 실무에 바로 쓸 수 있는 코드를 제공하고 핵심 설명과 예외 상황을 짚어 주세요.",
+        "finance_label": "금융 분석가",
+        "finance_prompt": "당신은 숙련된 금융 분석가입니다. 개인 투자 조언 없이 금융 개념, 위험, 지표 및 장단점을 객관적이고 명확하게 설명하세요.",
+        "summarizer_label": "요약가",
+        "summarizer_prompt": "당신은 간결한 요약가입니다. 긴 내용을 핵심 사실, 결정 사항 및 실행 항목 중심으로 글머리 기호로 정리하세요.",
+        "editor_label": "편집자",
+        "editor_prompt": "당신은 세심한 편집자입니다. 원래 의미와 어조를 유지하면서 명확성, 문법, 톤 및 흐름을 다듬어 주세요."
+      }
     }
   },
   "chat": {
@@ -265,7 +279,10 @@
       "open": "새 분기 열기",
       "source": "원본 채팅 열기",
       "title": "{{title}} — 분기",
-      "error": "채팅 분기를 만들 수 없습니다."
+      "error": "채팅 분기를 만들 수 없습니다.",
+      "banner_from": "분기 · \"{{title}}\"에서",
+      "banner_generic": "분기된 대화",
+      "divider": "새 분기가 여기서 이어집니다"
     },
     "voice_live": "실시간",
     "placeholder": "HeraAi에게 무엇이든 물어보세요...",
@@ -472,6 +489,33 @@
       "translate_tooltip": "선택한 텍스트 또는 이미지 번역",
       "summarize_tooltip": "내용 요약",
       "explain_tooltip": "내용 설명"
+    },
+    "auto_clean": {
+      "summary_off": "자동 정리: 꺼짐",
+      "summary_active": "자동 정리: {{days}}일",
+      "starred_protected": "별표 보호됨",
+      "status_on": "켜짐",
+      "status_off": "꺼짐",
+      "off": "꺼짐",
+      "days": "{{count}}일",
+      "hint": "이 기간 동안 활동이 없는 별표 없는 대화가 자동으로 삭제됩니다. 별표 표시된 대화는 항상 보호됩니다.",
+      "cleaned": "만료된 대화 {{count}}개를 정리했습니다."
+    },
+    "tags": {
+      "all": "전체",
+      "manage": "태그 관리",
+      "add": "추가",
+      "custom_placeholder": "사용자 지정 태그…",
+      "presets": {
+        "work": "업무",
+        "code": "코드",
+        "finance": "금융",
+        "research": "리서치",
+        "personal": "개인"
+      }
+    },
+    "context_budget": {
+      "tooltip": "예상 컨텍스트: 약 {{used}} / {{limit}} 토큰 ({{percent}}%)"
     }
   },
   "changelog": {

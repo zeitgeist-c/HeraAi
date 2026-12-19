@@ -877,6 +877,7 @@ describe('background generation coordinator', () => {
       initialStorage: {
         activeGeneration: queuedGeneration({
           status: 'running',
+          startedAt: now - 10_000,
           updatedAt: now,
           handoffCompletedAt: now,
         }),
@@ -1203,6 +1204,7 @@ describe('background generation coordinator', () => {
         activeGeneration: queuedGeneration({
           status: 'running',
           content: 'partial',
+          startedAt: now - 10_000,
           updatedAt: now,
           handoffCompletedAt: now,
         }),
@@ -1269,6 +1271,33 @@ describe('background generation coordinator', () => {
     expect(mock.closeDocument).toHaveBeenCalledTimes(1);
   });
 
+  it('interrupts and closes a running job exceeding MAX_GENERATION_LIFETIME_MS despite a fresh heartbeat', async () => {
+    const now = Date.now();
+    const mock = createChromeMock({
+      initialStorage: {
+        activeGeneration: queuedGeneration({
+          status: 'running',
+          content: 'runaway partial',
+          startedAt: now - 13 * 60 * 1000,
+          updatedAt: now,
+          handoffCompletedAt: now,
+          lastHeartbeatAt: now,
+        }),
+      },
+      offscreenOpen: true,
+    });
+    const listener = await loadWorker(mock);
+
+    const state = await dispatch(listener, { type: 'GET_STATE' });
+
+    expect(state.activeGeneration).toMatchObject({
+      status: 'interrupted',
+      content: 'runaway partial',
+      interruptReason: 'timeout',
+    });
+    expect(mock.closeDocument).toHaveBeenCalledTimes(1);
+  });
+
   it('treats a leftover queued claim as interrupted even if an offscreen page exists', async () => {
     const mock = createChromeMock({
       initialStorage: {
@@ -1293,6 +1322,7 @@ describe('background generation coordinator', () => {
       initialStorage: {
         activeGeneration: queuedGeneration({
           status: 'running',
+          startedAt: now - 10_000,
           updatedAt: now,
           handoffCompletedAt: now,
         }),

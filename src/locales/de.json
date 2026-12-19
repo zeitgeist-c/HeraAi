@@ -213,11 +213,25 @@
       "accent_color": "Akzentfarbe",
       "custom_accent_color": "Eigene Akzentfarbe",
       "sources_title": "Quellen anzeigen",
-      "sources_description": "Zeigt anklickbare Quellenkarten unter Rechercheantworten. Zitatmarkierungen in der Antwort bleiben unverändert."
+      "sources_description": "Zeigt anklickbare Quellenkarten unter Rechercheantworten. Zitatmarkierungen in der Antwort bleiben unverändert.",
+      "auto_clean_title": "Verlauf automatisch bereinigen",
+      "auto_clean_description": "Entfernt ältere, nicht markierte Chats automatisch nach dem gewählten Zeitraum. Markierte Chats bleiben immer erhalten."
     },
     "ai": {
       "system_prompt_title": "System-Prompt (Rolle)",
-      "system_prompt_placeholder": "Beispiel: Sie sind ein erfahrener Software-Architekt. Erklären Sie den Code stets verständlich und antworten Sie prägnant."
+      "system_prompt_placeholder": "Beispiel: Sie sind ein erfahrener Software-Architekt. Erklären Sie den Code stets verständlich und antworten Sie prägnant.",
+      "presets": {
+        "default_label": "Ausgewogen",
+        "default_prompt": "Du bist ein hilfreicher, präziser und klarer KI-Assistent. Gib gut strukturierte Antworten passend zur Frage.",
+        "coder_label": "Code-Experte",
+        "coder_prompt": "Du bist ein Senior-Softwareentwickler. Liefere sauberen, kompakten, produktionsreifen Code mit kurzen technischen Erklärungen und Randfällen.",
+        "finance_label": "Finanzanalyst",
+        "finance_prompt": "Du bist ein erfahrener Finanzanalyst. Erkläre Konzepte, Risiken, Kennzahlen und Abwägungen sachlich und klar ohne persönliche Anlageberatung.",
+        "summarizer_label": "Zusammenfasser",
+        "summarizer_prompt": "Du fasst prägnant zusammen. Verdichte lange Inhalte in klare Stichpunkte mit Kernfakten, Entscheidungen und nächsten Schritten.",
+        "editor_label": "Lektor",
+        "editor_prompt": "Du bist ein sorgfältiger Textredakteur. Verbessere Klarheit, Grammatik, Ton und Lesefluss, ohne die ursprüngliche Bedeutung zu verändern."
+      }
     }
   },
   "chat": {
@@ -265,7 +279,10 @@
       "open": "Neuen Zweig öffnen",
       "source": "Originalchat öffnen",
       "title": "{{title}} — Zweig",
-      "error": "Der Chat-Zweig konnte nicht erstellt werden."
+      "error": "Der Chat-Zweig konnte nicht erstellt werden.",
+      "banner_from": "Zweig · Aus „{{title}}“",
+      "banner_generic": "Abgezweigter Chat",
+      "divider": "Neuer Zweig geht hier weiter"
     },
     "voice_live": "LIVE",
     "placeholder": "Fragen Sie HeraAi alles...",
@@ -472,6 +489,33 @@
       "translate_tooltip": "Ausgewählten Text oder Bild übersetzen",
       "summarize_tooltip": "Inhalt zusammenfassen",
       "explain_tooltip": "Inhalt erklären"
+    },
+    "auto_clean": {
+      "summary_off": "Auto-Bereinigung: Aus",
+      "summary_active": "Auto-Bereinigung: {{days}} Tage",
+      "starred_protected": "Markierte geschützt",
+      "status_on": "An",
+      "status_off": "Aus",
+      "off": "Aus",
+      "days": "{{count}} T.",
+      "hint": "Nicht markierte Chats ohne Aktivität über diesen Zeitraum werden automatisch entfernt. Markierte Chats bleiben immer geschützt.",
+      "cleaned": "{{count}} abgelaufene Chats bereinigt."
+    },
+    "tags": {
+      "all": "Alle",
+      "manage": "Tags verwalten",
+      "add": "Hinzufügen",
+      "custom_placeholder": "Eigenes Tag…",
+      "presets": {
+        "work": "Arbeit",
+        "code": "Code",
+        "finance": "Finanzen",
+        "research": "Recherche",
+        "personal": "Privat"
+      }
+    },
+    "context_budget": {
+      "tooltip": "Geschätzter Kontext: ~{{used}} / {{limit}} Tokens ({{percent}} %)"
     }
   },
   "changelog": {

@@ -54,6 +54,7 @@ const OFFSCREEN_REASON = 'WORKERS';
 const OFFSCREEN_JUSTIFICATION = 'Stream chat completions off the panel context for persistent generation.';
 const OFFSCREEN_COMMAND_RETRY_DELAYS_MS = [25, 75, 150];
 const HEARTBEAT_STALE_AFTER_MS = 45_000;
+const MAX_GENERATION_LIFETIME_MS = 12 * 60 * 1000;
 const ACTIVE_GENERATION_STATUSES = new Set(['queued', 'running']);
 const ACKNOWLEDGEABLE_STATUSES = new Set(['completed', 'cancelled', 'error', 'interrupted']);
 const VALID_KEY_PROVIDERS = new Set(['gemini', 'tavily', 'openrouter']);
@@ -535,6 +536,12 @@ function isGenerationHeartbeatStale(activeGeneration, now = Date.now()) {
   return livenessTimestamp == null || now - livenessTimestamp > HEARTBEAT_STALE_AFTER_MS;
 }
 
+function isGenerationExpired(activeGeneration, now = Date.now()) {
+  if (!ACTIVE_GENERATION_STATUSES.has(activeGeneration?.status)) return false;
+  const startedAt = Number(activeGeneration?.startedAt ?? activeGeneration?.createdAt ?? activeGeneration?.updatedAt);
+  return Number.isFinite(startedAt) && now - startedAt > MAX_GENERATION_LIFETIME_MS;
+}
+
 async function markGenerationInterrupted(activeGeneration, reason) {
   const now = Date.now();
   const interruptedGeneration = {
@@ -657,8 +664,10 @@ async function handleGenerationStart(message) {
   if (storedGeneration?.jobId === message.jobId && storedGeneration.status === 'running') {
     const offscreen = await inspectOffscreenJob(storedGeneration.jobId);
     const coordinatorHasJob = offscreen.active || offscreen.terminalForwarding;
-    const heartbeatHealthy = offscreen.terminalForwarding
-      || !isGenerationHeartbeatStale(storedGeneration);
+    const staleHeartbeat = !offscreen.terminalForwarding
+      && isGenerationHeartbeatStale(storedGeneration);
+    const expired = !offscreen.terminalForwarding && isGenerationExpired(storedGeneration);
+    const heartbeatHealthy = offscreen.terminalForwarding || (!staleHeartbeat && !expired);
     if (offscreen.responsive && coordinatorHasJob && heartbeatHealthy) {
       return {
         ok: true,
@@ -675,7 +684,9 @@ async function handleGenerationStart(message) {
           ? 'offscreen_unresponsive'
           : !coordinatorHasJob
             ? 'worker_missing'
-            : 'heartbeat_stale',
+            : staleHeartbeat
+              ? 'heartbeat_stale'
+              : 'timeout',
     );
     if (offscreen.documentExists) await closeOffscreenDocument();
     return {
@@ -1348,6 +1359,7 @@ async function handleGetState() {
         }
       : await inspectOffscreenJob(activeGeneration.jobId);
     const coordinatorHasJob = offscreen.active || offscreen.terminalForwarding;
+    const expired = !offscreen.terminalForwarding && isGenerationExpired(activeGeneration);
     const staleHeartbeat = !offscreen.terminalForwarding
       && isGenerationHeartbeatStale(activeGeneration);
     if (
@@ -1356,6 +1368,7 @@ async function handleGetState() {
       || !offscreen.responsive
       || !coordinatorHasJob
       || staleHeartbeat
+      || expired
     ) {
       const interruptReason = queuedWithoutCoordinator
         ? 'queued_without_coordinator'
@@ -1365,7 +1378,9 @@ async function handleGetState() {
             ? 'offscreen_unresponsive'
             : !coordinatorHasJob
               ? 'worker_missing'
-              : 'heartbeat_stale';
+              : staleHeartbeat
+                ? 'heartbeat_stale'
+                : 'timeout';
       activeGeneration = await markGenerationInterrupted(activeGeneration, interruptReason);
       if (offscreen.documentExists) await closeOffscreenDocument();
     }

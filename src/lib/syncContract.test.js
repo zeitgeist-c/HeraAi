@@ -40,6 +40,7 @@ const KEYS_USED_IN_CODE = [
   'customPrimaryColor',
   'language',
   'showSources',
+  'autoCleanHistoryDays',
   'selectedText',
   'selectedModel',
   'selectedProvider',

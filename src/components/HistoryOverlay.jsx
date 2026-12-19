@@ -1,8 +1,19 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { AlertTriangle, Cloud, HardDrive, History, Loader2, Pencil, Star, Trash2, X } from 'lucide-react'
+import { AlertTriangle, ChevronDown, Clock, Cloud, GitBranch, HardDrive, History, Loader2, Pencil, Star, Tag, Trash2, X } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
 import { hasChatMatch, normalizeSearchText } from '../lib/chatSearch'
+import { HISTORY_RETENTION_OPTIONS, normalizeHistoryRetentionDays } from '../lib/historyRetention'
+import {
+  MAX_TAGS_PER_SESSION,
+  MAX_TAG_LENGTH,
+  PRESET_SESSION_TAGS,
+  collectTagCounts,
+  normalizeSessionTag,
+  normalizeSessionTags,
+  sessionHasTag,
+  tagKey,
+} from '../lib/sessionTags'
 
 const MAX_SESSION_TITLE_LENGTH = 80
 
@@ -14,11 +25,14 @@ function HistoryOverlay({
   onRename,
   onToggleStar,
   onToggleSyncPolicy,
+  onUpdateTags,
   onRequestBulkDelete,
   bulkDeleteOpen,
   onCancelBulkDelete,
   onConfirmBulkDelete,
   isBulkDeleting,
+  autoCleanHistoryDays = 0,
+  onChangeAutoCleanHistoryDays,
   onClose,
 }) {
   const { t } = useTranslation()
@@ -27,6 +41,15 @@ function HistoryOverlay({
   const [titleError, setTitleError] = useState(false)
   const [searchQuery, setSearchQuery] = useState('')
   const [includeStarred, setIncludeStarred] = useState(false)
+  const [autoCleanExpanded, setAutoCleanExpanded] = useState(false)
+  const [selectedTag, setSelectedTag] = useState(null)
+  const [taggingSessionId, setTaggingSessionId] = useState(null)
+  const [customTagDraft, setCustomTagDraft] = useState('')
+  const retentionDays = normalizeHistoryRetentionDays(autoCleanHistoryDays)
+  const presetTagSet = useMemo(() => new Set(PRESET_SESSION_TAGS), [])
+  const formatTagLabel = (tag) => (
+    presetTagSet.has(tag) ? t(`chat.tags.presets.${tag}`) : tag
+  )
   const editInputRef = useRef(null)
   const renameTriggerRefs = useRef(new Map())
   const lastEditedSessionIdRef = useRef(null)
@@ -51,17 +74,19 @@ function HistoryOverlay({
     return { startedSessions, protectedCount }
   }, [sessions])
   const normalizedQuery = normalizeSearchText(searchQuery)
+  const tagCounts = useMemo(() => collectTagCounts(startedSessions), [startedSessions])
   const { starredSessions, otherSessions } = useMemo(() => {
     const starredSessions = []
     const otherSessions = []
     for (const session of startedSessions) {
+      if (selectedTag && !sessionHasTag(session, selectedTag)) continue
       if (normalizedQuery && !normalizeSearchText(session.title).includes(normalizedQuery)
         && !hasChatMatch(session.messages, normalizedQuery)) continue
       const group = session.isStarred ? starredSessions : otherSessions
       group.push(session)
     }
     return { starredSessions, otherSessions }
-  }, [startedSessions, normalizedQuery])
+  }, [startedSessions, normalizedQuery, selectedTag])
   const deleteCount = includeStarred ? sessions.length : sessions.length - protectedCount
 
   useEffect(() => {
@@ -154,18 +179,45 @@ function HistoryOverlay({
     if (nextTitle !== session.title) onRename?.(session.id, nextTitle)
   }
 
+  const toggleSessionTag = (session, rawTag) => {
+    const current = normalizeSessionTags(session?.tags)
+    const target = normalizeSessionTag(rawTag)
+    if (!target) return
+    const exists = sessionHasTag({ tags: current }, target)
+    const next = exists
+      ? current.filter(item => tagKey(item) !== tagKey(target))
+      : [...current, target]
+    if (next.length > MAX_TAGS_PER_SESSION) return
+    onUpdateTags?.(session.id, next)
+  }
+
+  const addCustomTag = (session) => {
+    const clean = normalizeSessionTag(customTagDraft)
+    if (!clean) return
+    const current = normalizeSessionTags(session?.tags)
+    if (sessionHasTag({ tags: current }, clean) || current.length >= MAX_TAGS_PER_SESSION) {
+      setCustomTagDraft('')
+      return
+    }
+    onUpdateTags?.(session.id, [...current, clean])
+    setCustomTagDraft('')
+  }
+
   const renderSession = (session) => {
     const isEditing = editingSessionId === session.id
     const isActive = activeSessionId === session.id
+    const isTagging = taggingSessionId === session.id
+    const sessionTags = normalizeSessionTags(session?.tags)
     return (
       <div
         key={session.id}
-        className={`group flex w-full items-center rounded-xl border p-2.5 text-left transition-all ${
+        className={`group flex w-full flex-col rounded-xl border p-2.5 text-left transition-all ${
           isActive
             ? 'border-primary/30 bg-primary/[0.08] shadow-sm'
             : 'border-border/75 bg-card/70 hover:border-primary/20 hover:bg-card'
         }`}
       >
+        <div className="flex w-full items-center">
         {isEditing ? (
           <div className="min-w-0 flex-1 pr-2">
             <input
@@ -208,15 +260,55 @@ function HistoryOverlay({
             aria-current={isActive ? 'true' : undefined}
           >
             <span className="flex min-w-0 flex-col pr-2">
-              <span className="truncate text-[13px] font-medium">{session.title}</span>
+              <span className="flex min-w-0 items-center gap-1.5">
+                {session.branchFrom && (
+                  <GitBranch
+                    aria-hidden="true"
+                    data-testid="history-branch-icon"
+                    className="h-3 w-3 shrink-0 text-primary/75"
+                  />
+                )}
+                <span className="truncate text-[13px] font-medium">{session.title}</span>
+              </span>
               <span className="mt-1 text-[11px] text-muted-foreground">
                 {new Date(session.updatedAt).toLocaleString()}
               </span>
+              {sessionTags.length > 0 && (
+                <span className="mt-1.5 flex flex-wrap gap-1">
+                  {sessionTags.map(tag => (
+                    <span
+                      key={tag}
+                      data-testid="session-tag-pill"
+                      className="inline-flex items-center rounded-full border border-primary/20 bg-primary/[0.08] px-1.5 py-px text-[9px] font-medium text-primary"
+                    >
+                      {formatTagLabel(tag)}
+                    </span>
+                  ))}
+                </span>
+              )}
             </span>
           </button>
         )}
 
         <div className="flex shrink-0 items-center gap-0.5">
+          {onUpdateTags && (
+            <button
+              type="button"
+              data-testid="session-tag-button"
+              onClick={() => {
+                setCustomTagDraft('')
+                setTaggingSessionId(current => current === session.id ? null : session.id)
+              }}
+              aria-label={t('chat.tags.manage')}
+              title={t('chat.tags.manage')}
+              aria-pressed={isTagging}
+              className={`hera-icon-button h-7 w-7 opacity-70 group-hover:opacity-100 ${
+                isTagging || sessionTags.length > 0 ? 'text-primary' : ''
+              }`}
+            >
+              <Tag className="h-3.5 w-3.5" />
+            </button>
+          )}
           <button
             type="button"
             onClick={() => onToggleSyncPolicy?.(session.id)}
@@ -264,6 +356,76 @@ function HistoryOverlay({
             <Trash2 className="h-3.5 w-3.5" />
           </button>
         </div>
+        </div>
+        {isTagging && onUpdateTags && (
+          <div
+            data-testid="session-tag-editor"
+            className="mt-2 space-y-1.5 border-t border-border/60 pt-2"
+          >
+            <div className="flex flex-wrap gap-1">
+              {PRESET_SESSION_TAGS.map(preset => {
+                const active = sessionHasTag({ tags: sessionTags }, preset)
+                const disabled = !active && sessionTags.length >= MAX_TAGS_PER_SESSION
+                return (
+                  <button
+                    key={preset}
+                    type="button"
+                    disabled={disabled}
+                    aria-pressed={active}
+                    onClick={() => toggleSessionTag(session, preset)}
+                    className={`rounded-full border px-2 py-0.5 text-[10px] font-medium transition-colors disabled:opacity-40 ${
+                      active
+                        ? 'border-primary/40 bg-primary/15 text-primary'
+                        : 'border-border/70 bg-background/60 text-muted-foreground hover:bg-secondary hover:text-foreground'
+                    }`}
+                  >
+                    {formatTagLabel(preset)}
+                  </button>
+                )
+              })}
+              {sessionTags.filter(tag => !presetTagSet.has(tag)).map(tag => (
+                <button
+                  key={tag}
+                  type="button"
+                  aria-pressed="true"
+                  onClick={() => toggleSessionTag(session, tag)}
+                  className="inline-flex items-center gap-1 rounded-full border border-primary/40 bg-primary/15 px-2 py-0.5 text-[10px] font-medium text-primary"
+                >
+                  <span>{tag}</span>
+                  <X className="h-2.5 w-2.5" />
+                </button>
+              ))}
+            </div>
+            <div className="flex items-center gap-1.5">
+              <input
+                type="text"
+                data-testid="session-custom-tag-input"
+                value={customTagDraft}
+                maxLength={MAX_TAG_LENGTH}
+                disabled={sessionTags.length >= MAX_TAGS_PER_SESSION}
+                onChange={(event) => setCustomTagDraft(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter') {
+                    event.preventDefault()
+                    addCustomTag(session)
+                  } else if (event.key === 'Escape') {
+                    setTaggingSessionId(null)
+                  }
+                }}
+                placeholder={t('chat.tags.custom_placeholder')}
+                className="h-7 min-w-0 flex-1 rounded-lg border border-input bg-background px-2 text-[11px] outline-none focus:ring-2 focus:ring-ring/40 disabled:opacity-50"
+              />
+              <button
+                type="button"
+                disabled={!customTagDraft.trim() || sessionTags.length >= MAX_TAGS_PER_SESSION}
+                onClick={() => addCustomTag(session)}
+                className="h-7 shrink-0 rounded-lg border border-border/80 bg-secondary px-2 text-[10px] font-semibold text-foreground hover:bg-secondary/80 disabled:opacity-40"
+              >
+                {t('chat.tags.add')}
+              </button>
+            </div>
+          </div>
+        )}
       </div>
     )
   }
@@ -300,7 +462,7 @@ function HistoryOverlay({
         </div>
       </header>
 
-      <div className="px-3 pb-2 pt-1">
+      <div className="space-y-2 px-3 pb-2 pt-1">
         <input
           data-testid="history-search"
           value={searchQuery}
@@ -308,6 +470,112 @@ function HistoryOverlay({
           placeholder={t('chat.history_search_placeholder')}
           className="h-9 w-full rounded-xl border border-input bg-background/60 px-3 text-xs"
         />
+        <div
+          data-testid="auto-clean-bar"
+          className="overflow-hidden rounded-xl border border-border/70 bg-secondary/35 transition-colors"
+        >
+          <button
+            type="button"
+            data-testid="auto-clean-toggle"
+            aria-expanded={autoCleanExpanded}
+            onClick={() => setAutoCleanExpanded(expanded => !expanded)}
+            className="flex w-full items-center justify-between gap-2 px-2.5 py-2 text-left text-[11px] transition-colors hover:bg-secondary/60"
+          >
+            <span className="flex min-w-0 items-center gap-1.5">
+              <Clock className={`h-3.5 w-3.5 shrink-0 ${retentionDays > 0 ? 'text-primary' : 'text-muted-foreground'}`} />
+              <span className="truncate font-medium text-foreground">
+                {retentionDays > 0
+                  ? t('chat.auto_clean.summary_active', { days: retentionDays })
+                  : t('chat.auto_clean.summary_off')}
+              </span>
+              {retentionDays > 0 && (
+                <span className="hidden truncate text-[10px] text-muted-foreground sm:inline">
+                  · {t('chat.auto_clean.starred_protected')}
+                </span>
+              )}
+            </span>
+            <span className="flex shrink-0 items-center gap-1.5">
+              <span className={`rounded-full px-1.5 py-0.5 text-[9px] font-semibold ${
+                retentionDays > 0
+                  ? 'bg-primary/15 text-primary'
+                  : 'bg-muted text-muted-foreground'
+              }`}>
+                {retentionDays > 0 ? t('chat.auto_clean.status_on') : t('chat.auto_clean.status_off')}
+              </span>
+              <ChevronDown className={`h-3.5 w-3.5 text-muted-foreground transition-transform ${autoCleanExpanded ? 'rotate-180' : ''}`} />
+            </span>
+          </button>
+          {autoCleanExpanded && (
+            <div className="border-t border-border/60 px-2.5 pb-2.5 pt-2">
+              <div className="grid grid-cols-4 gap-1.5">
+                {HISTORY_RETENTION_OPTIONS.map(days => {
+                  const isActive = retentionDays === days
+                  return (
+                    <button
+                      key={days}
+                      type="button"
+                      data-testid={`auto-clean-option-${days}`}
+                      aria-pressed={isActive}
+                      onClick={() => onChangeAutoCleanHistoryDays?.(days)}
+                      className={`h-7 rounded-lg border text-[11px] font-medium transition-colors ${
+                        isActive
+                          ? 'border-primary/40 bg-primary/15 text-primary'
+                          : 'border-border/70 bg-background/60 text-muted-foreground hover:bg-secondary hover:text-foreground'
+                      }`}
+                    >
+                      {days === 0 ? t('chat.auto_clean.off') : t('chat.auto_clean.days', { count: days })}
+                    </button>
+                  )
+                })}
+              </div>
+              <p className="mt-1.5 text-[10px] text-muted-foreground">
+                {t('chat.auto_clean.hint')}
+              </p>
+            </div>
+          )}
+        </div>
+        {tagCounts.length > 0 && (
+          <div
+            data-testid="history-tag-filters"
+            className="flex items-center gap-1.5 overflow-x-auto pb-0.5"
+          >
+            <button
+              type="button"
+              data-testid="history-tag-filter-all"
+              aria-pressed={selectedTag == null}
+              onClick={() => setSelectedTag(null)}
+              className={`shrink-0 rounded-full border px-2.5 py-0.5 text-[10px] font-medium transition-colors ${
+                selectedTag == null
+                  ? 'border-primary/40 bg-primary/15 text-primary'
+                  : 'border-border/70 bg-background/60 text-muted-foreground hover:bg-secondary hover:text-foreground'
+              }`}
+            >
+              {t('chat.tags.all')}
+            </button>
+            {tagCounts.map(({ tag, count }) => {
+              const isSelected = selectedTag != null && tagKey(selectedTag) === tagKey(tag)
+              return (
+                <button
+                  key={tag}
+                  type="button"
+                  data-testid={`history-tag-filter-${tag}`}
+                  aria-pressed={isSelected}
+                  onClick={() => setSelectedTag(current => (
+                    current != null && tagKey(current) === tagKey(tag) ? null : tag
+                  ))}
+                  className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-2.5 py-0.5 text-[10px] font-medium transition-colors ${
+                    isSelected
+                      ? 'border-primary/40 bg-primary/15 text-primary'
+                      : 'border-border/70 bg-background/60 text-muted-foreground hover:bg-secondary hover:text-foreground'
+                  }`}
+                >
+                  <span>{formatTagLabel(tag)}</span>
+                  <span className="tabular-nums opacity-70">{count}</span>
+                </button>
+              )
+            })}
+          </div>
+        )}
       </div>
 
       <div className="flex-1 overflow-y-auto p-3">

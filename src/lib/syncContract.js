@@ -54,6 +54,7 @@ const CONTRACT = {
   systemInstruction: { class: SYNC_CLASS.SETTING, merge: MERGE_STRATEGY.LAST_WRITE_WINS },
   systemInstructionDefaultVersion: { class: SYNC_CLASS.SETTING, merge: MERGE_STRATEGY.LAST_WRITE_WINS },
   showSources: { class: SYNC_CLASS.SETTING, merge: MERGE_STRATEGY.LAST_WRITE_WINS },
+  autoCleanHistoryDays: { class: SYNC_CLASS.SETTING, merge: MERGE_STRATEGY.LAST_WRITE_WINS },
   selectedModel: { class: SYNC_CLASS.SETTING, merge: MERGE_STRATEGY.LAST_WRITE_WINS },
   selectedProvider: { class: SYNC_CLASS.SETTING, merge: MERGE_STRATEGY.LAST_WRITE_WINS },
   modelSelectionMode: { class: SYNC_CLASS.SETTING, merge: MERGE_STRATEGY.LAST_WRITE_WINS },
@@ -103,7 +104,7 @@ const CONTRACT = {
  */
 export const SESSION_FIELD_CONTRACT = {
   identity: ['id', 'createdAt', 'updatedAt'],
-  meta: ['title', 'isTitleCustom', 'isStarred'],
+  meta: ['title', 'isTitleCustom', 'isStarred', 'tags'],
   policy: ['syncPolicy'],
   context: ['activeAttachmentIds', 'activeWebUrls'],
 }

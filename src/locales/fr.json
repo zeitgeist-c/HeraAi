@@ -213,11 +213,25 @@
       "accent_color": "Couleur d'accent",
       "custom_accent_color": "Couleur d'accent personnalisée",
       "sources_title": "Afficher les sources",
-      "sources_description": "Afficher des cartes de sources cliquables sous les réponses de recherche. Les marqueurs de citation dans la réponse restent inchangés."
+      "sources_description": "Afficher des cartes de sources cliquables sous les réponses de recherche. Les marqueurs de citation dans la réponse restent inchangés.",
+      "auto_clean_title": "Nettoyage automatique de l’historique",
+      "auto_clean_description": "Supprime automatiquement les anciennes discussions non suivies après la durée choisie. Les discussions suivies sont toujours conservées."
     },
     "ai": {
       "system_prompt_title": "Prompt système (rôle)",
-      "system_prompt_placeholder": "Exemple : Vous êtes un architecte logiciel senior. Expliquez toujours le code clairement et donnez des réponses concises."
+      "system_prompt_placeholder": "Exemple : Vous êtes un architecte logiciel senior. Expliquez toujours le code clairement et donnez des réponses concises.",
+      "presets": {
+        "default_label": "Équilibré",
+        "default_prompt": "Vous êtes un assistant IA utile, précis et clair. Fournissez des réponses bien structurées et adaptées à la question.",
+        "coder_label": "Expert code",
+        "coder_prompt": "Vous êtes un ingénieur logiciel senior. Produisez un code propre, concis et prêt pour la production avec de brèves explications techniques et les cas limites.",
+        "finance_label": "Analyste financier",
+        "finance_prompt": "Vous êtes un analyste financier expérimenté. Expliquez les concepts, risques, ratios et arbitrages avec objectivité sans conseil en investissement personnel.",
+        "summarizer_label": "Synthétiseur",
+        "summarizer_prompt": "Vous résumez avec concision. Condensez les textes longs en puces claires mettant en avant les faits clés, décisions et actions.",
+        "editor_label": "Éditeur",
+        "editor_prompt": "Vous êtes un éditeur attentif. Améliorez la clarté, la grammaire, le ton et la fluidité tout en préservant le sens d’origine."
+      }
     }
   },
   "chat": {
@@ -265,7 +279,10 @@
       "open": "Ouvrir une nouvelle branche",
       "source": "Ouvrir la conversation d’origine",
       "title": "{{title}} — branche",
-      "error": "Impossible de créer la branche de la conversation."
+      "error": "Impossible de créer la branche de la conversation.",
+      "banner_from": "Branche · Depuis « {{title}} »",
+      "banner_generic": "Discussion ramifiée",
+      "divider": "La nouvelle branche continue ici"
     },
     "voice_live": "EN DIRECT",
     "placeholder": "Demandez n'importe quoi à HeraAi…",
@@ -472,6 +489,33 @@
       "translate_tooltip": "Traduire le texte ou l'image sélectionné",
       "summarize_tooltip": "Résumer le contenu",
       "explain_tooltip": "Expliquer le contenu"
+    },
+    "auto_clean": {
+      "summary_off": "Nettoyage auto : Désactivé",
+      "summary_active": "Nettoyage auto : {{days}} jours",
+      "starred_protected": "Favoris protégés",
+      "status_on": "Activé",
+      "status_off": "Arrêt",
+      "off": "Arrêt",
+      "days": "{{count}} j",
+      "hint": "Les discussions sans étoile inactives au-delà de cette durée sont supprimées automatiquement. Les favoris restent toujours protégés.",
+      "cleaned": "{{count}} discussions expirées supprimées."
+    },
+    "tags": {
+      "all": "Tout",
+      "manage": "Gérer les étiquettes",
+      "add": "Ajouter",
+      "custom_placeholder": "Étiquette personnalisée…",
+      "presets": {
+        "work": "Travail",
+        "code": "Code",
+        "finance": "Finance",
+        "research": "Recherche",
+        "personal": "Personnel"
+      }
+    },
+    "context_budget": {
+      "tooltip": "Contexte estimé : ~{{used}} / {{limit}} jetons ({{percent}} %)"
     }
   },
   "changelog": {

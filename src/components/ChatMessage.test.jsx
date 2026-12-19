@@ -685,4 +685,23 @@ describe('ChatMessage long user message collapse', () => {
 
     await waitFor(() => expect(writeText).toHaveBeenCalledWith(longText))
   })
+
+  it('renders markdown and hides the live timer for stale streaming messages when inactive', () => {
+    render(
+      <ChatMessage
+        isActiveGeneration={false}
+        message={{
+          id: 99,
+          role: 'model',
+          status: 'streaming',
+          startedAt: Date.now() - 3600_000,
+          content: 'Finans dilinde **eskalasyon** artıştır.',
+        }}
+      />,
+    )
+
+    const bold = screen.getByText('eskalasyon')
+    expect(bold.tagName).toBe('STRONG')
+    expect(screen.queryByTestId('response-duration')).not.toBeInTheDocument()
+  })
 })

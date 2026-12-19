@@ -213,11 +213,25 @@
       "accent_color": "Kolor akcentu",
       "custom_accent_color": "Własny kolor akcentu",
       "sources_title": "Pokaż źródła",
-      "sources_description": "Pokazuj klikalne karty źródeł pod odpowiedziami z badań. Oznaczenia cytowań w odpowiedzi pozostają bez zmian."
+      "sources_description": "Pokazuj klikalne karty źródeł pod odpowiedziami z badań. Oznaczenia cytowań w odpowiedzi pozostają bez zmian.",
+      "auto_clean_title": "Automatyczne czyszczenie historii",
+      "auto_clean_description": "Automatycznie usuwa starsze czaty bez gwiazdki po wybranym czasie. Czaty z gwiazdką są zawsze zachowywane."
     },
     "ai": {
       "system_prompt_title": "Prompt systemowy (rola)",
-      "system_prompt_placeholder": "Przykład: Jesteś starszym architektem oprogramowania. Zawsze wyjaśniaj kod jasno i udzielaj zwięzłych odpowiedzi."
+      "system_prompt_placeholder": "Przykład: Jesteś starszym architektem oprogramowania. Zawsze wyjaśniaj kod jasno i udzielaj zwięzłych odpowiedzi.",
+      "presets": {
+        "default_label": "Zrównoważony",
+        "default_prompt": "Jesteś pomocnym, dokładnym i jasnym asystentem AI. Udzielaj dobrze uporządkowanych odpowiedzi dopasowanych do pytania.",
+        "coder_label": "Ekspert kodu",
+        "coder_prompt": "Jesteś starszym inżynierem oprogramowania. Dostarczaj czysty, zwięzły kod gotowy na produkcję z krótkim wyjaśnieniem i przypadkami brzegowymi.",
+        "finance_label": "Analityk finansowy",
+        "finance_prompt": "Jesteś doświadczonym analitykiem finansowym. Obiektywnie wyjaśniaj pojęcia, ryzyka, wskaźniki i kompromisy bez osobistych porad inwestycyjnych.",
+        "summarizer_label": "Streszczacz",
+        "summarizer_prompt": "Jesteś zwięzłym streszczaczem. Sprowadzaj długie treści do przejrzystych punktów z kluczowymi faktami, decyzjami i zadaniami.",
+        "editor_label": "Redaktor",
+        "editor_prompt": "Jesteś uważnym redaktorem. Poprawiaj przejrzystość, gramatykę, ton i płynność tekstu, zachowując oryginalny sens."
+      }
     }
   },
   "chat": {
@@ -265,7 +279,10 @@
       "open": "Otwórz nową gałąź",
       "source": "Otwórz pierwotną rozmowę",
       "title": "{{title}} — gałąź",
-      "error": "Nie udało się utworzyć gałęzi rozmowy."
+      "error": "Nie udało się utworzyć gałęzi rozmowy.",
+      "banner_from": "Gałąź · Z „{{title}}”",
+      "banner_generic": "Rozgałęziony czat",
+      "divider": "Nowa gałąź zaczyna się tutaj"
     },
     "voice_live": "NA ŻYWO",
     "placeholder": "Zapytaj HeraAi o cokolwiek...",
@@ -472,6 +489,33 @@
       "translate_tooltip": "Przetłumacz zaznaczony tekst lub obraz",
       "summarize_tooltip": "Podsumuj zawartość",
       "explain_tooltip": "Wyjaśnij zawartość"
+    },
+    "auto_clean": {
+      "summary_off": "Auto-czyszczenie: Wył.",
+      "summary_active": "Auto-czyszczenie: {{days}} dni",
+      "starred_protected": "Z gwiazdką chronione",
+      "status_on": "Wł.",
+      "status_off": "Wył.",
+      "off": "Wył.",
+      "days": "{{count}} d",
+      "hint": "Czaty bez gwiazdki nieaktywne dłużej niż ten okres są usuwane automatycznie. Czaty z gwiazdką są zawsze chronione.",
+      "cleaned": "Usunięto {{count}} wygasłych czatów."
+    },
+    "tags": {
+      "all": "Wszystkie",
+      "manage": "Zarządzaj tagami",
+      "add": "Dodaj",
+      "custom_placeholder": "Własny tag…",
+      "presets": {
+        "work": "Praca",
+        "code": "Kod",
+        "finance": "Finanse",
+        "research": "Badania",
+        "personal": "Osobiste"
+      }
+    },
+    "context_budget": {
+      "tooltip": "Szacowany kontekst: ~{{used}} / {{limit}} tokenów ({{percent}}%)"
     }
   },
   "changelog": {

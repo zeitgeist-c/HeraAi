@@ -213,11 +213,25 @@
       "accent_color": "Cor de destaque",
       "custom_accent_color": "Cor de destaque personalizada",
       "sources_title": "Mostrar fontes",
-      "sources_description": "Mostra cartões de fontes clicáveis abaixo das respostas de pesquisa. Os marcadores de citação na resposta não são alterados."
+      "sources_description": "Mostra cartões de fontes clicáveis abaixo das respostas de pesquisa. Os marcadores de citação na resposta não são alterados.",
+      "auto_clean_title": "Limpeza automática do histórico",
+      "auto_clean_description": "Remove automaticamente conversas antigas sem estrela após o período selecionado. Conversas com estrela são sempre mantidas."
     },
     "ai": {
       "system_prompt_title": "Prompt do sistema (papel)",
-      "system_prompt_placeholder": "Exemplo: Você é um arquiteto de software sênior. Sempre explique o código com clareza e dê respostas concisas."
+      "system_prompt_placeholder": "Exemplo: Você é um arquiteto de software sênior. Sempre explique o código com clareza e dê respostas concisas.",
+      "presets": {
+        "default_label": "Equilibrado",
+        "default_prompt": "Você é um assistente de IA útil, preciso e claro. Dê respostas bem estruturadas e adaptadas à pergunta.",
+        "coder_label": "Especialista em código",
+        "coder_prompt": "Você é um engenheiro de software sênior. Entregue código limpo, enxuto e pronto para produção com explicações breves e casos de borda.",
+        "finance_label": "Analista financeiro",
+        "finance_prompt": "Você é um analista financeiro experiente. Explique conceitos, riscos, indicadores e trade-offs com objetividade sem dar recomendação pessoal de investimento.",
+        "summarizer_label": "Resumidor",
+        "summarizer_prompt": "Você resume com concisão. Condense conteúdos longos em tópicos claros com fatos-chave, decisões e próximos passos.",
+        "editor_label": "Editor",
+        "editor_prompt": "Você é um editor atento. Melhore clareza, gramática, tom e fluidez preservando o significado e o estilo originais."
+      }
     }
   },
   "chat": {
@@ -265,7 +279,10 @@
       "open": "Abrir uma nova ramificação",
       "source": "Abrir a conversa original",
       "title": "{{title}} — ramificação",
-      "error": "Não foi possível criar a ramificação da conversa."
+      "error": "Não foi possível criar a ramificação da conversa.",
+      "banner_from": "Ramo · De \"{{title}}\"",
+      "banner_generic": "Conversa ramificada",
+      "divider": "O novo ramo continua aqui"
     },
     "voice_live": "AO VIVO",
     "placeholder": "Pergunte qualquer coisa ao HeraAi...",
@@ -472,6 +489,33 @@
       "translate_tooltip": "Traduzir texto selecionado ou imagem",
       "summarize_tooltip": "Resumir o conteúdo",
       "explain_tooltip": "Explicar o conteúdo"
+    },
+    "auto_clean": {
+      "summary_off": "Limpeza automática: Desativada",
+      "summary_active": "Limpeza automática: {{days}} dias",
+      "starred_protected": "Favoritas protegidas",
+      "status_on": "Ativa",
+      "status_off": "Off",
+      "off": "Off",
+      "days": "{{count}} d",
+      "hint": "Conversas sem estrela inativas por mais tempo que este período são removidas automaticamente. Conversas com estrela ficam sempre protegidas.",
+      "cleaned": "{{count}} conversas expiradas removidas."
+    },
+    "tags": {
+      "all": "Todos",
+      "manage": "Gerenciar etiquetas",
+      "add": "Adicionar",
+      "custom_placeholder": "Etiqueta personalizada…",
+      "presets": {
+        "work": "Trabalho",
+        "code": "Código",
+        "finance": "Finanças",
+        "research": "Pesquisa",
+        "personal": "Pessoal"
+      }
+    },
+    "context_budget": {
+      "tooltip": "Contexto estimado: ~{{used}} / {{limit}} tokens ({{percent}}%)"
     }
   },
   "changelog": {

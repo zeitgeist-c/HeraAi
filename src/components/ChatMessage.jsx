@@ -171,6 +171,7 @@ const ChatMessage = ({
   retryDisabled = false,
   branchDisabled = false,
   showSources = false,
+  isActiveGeneration = true,
   searchMatch = false,
   searchCurrent = false,
   concealMeta = false,
@@ -209,7 +210,7 @@ const ChatMessage = ({
     .map((attachment, displayedIndex) => ({ attachment, displayedIndex }))
     .filter(({ attachment }) => attachment?.mimeType?.startsWith('image/') && (attachment?.data || attachment?.id))
   const previewPositionOf = (displayedIndex) => previewImages.findIndex((entry) => entry.displayedIndex === displayedIndex)
-  const isPending = message.status === 'thinking' || message.status === 'streaming'
+  const isPending = isActiveGeneration && (message.status === 'thinking' || message.status === 'streaming')
   const availableRetryModels = Array.isArray(retryModels)
     ? retryModels.map(model => typeof model === 'string'
         ? { key: model, modelId: model, label: modelLabels[model] || model }
@@ -652,7 +653,7 @@ const ChatMessage = ({
             {(usedModelLabel || message.startedAt != null) && (
               <span aria-hidden="true" className="mx-1 h-4 w-px shrink-0 bg-border/70" />
             )}
-            <ResponseDuration message={message} />
+            <ResponseDuration message={message} isActiveGeneration={isActiveGeneration} />
             {usedModelLabel && (
               <span
                 data-testid="message-model"
@@ -708,6 +709,7 @@ function areMessagesEqual(prevProps, nextProps) {
     prevProps.retryDisabled === nextProps.retryDisabled &&
     prevProps.branchDisabled === nextProps.branchDisabled &&
     prevProps.showSources === nextProps.showSources &&
+    prevProps.isActiveGeneration === nextProps.isActiveGeneration &&
     prevProps.retryModels === nextProps.retryModels &&
     prevProps.modelLabels === nextProps.modelLabels &&
     prevProps.onEdit === nextProps.onEdit &&

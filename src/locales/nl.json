@@ -213,11 +213,25 @@
       "accent_color": "Accentkleur",
       "custom_accent_color": "Aangepaste accentkleur",
       "sources_title": "Bronnen tonen",
-      "sources_description": "Toon klikbare bronkaarten onder onderzoeksantwoorden. Citatiemarkeringen in het antwoord blijven ongewijzigd."
+      "sources_description": "Toon klikbare bronkaarten onder onderzoeksantwoorden. Citatiemarkeringen in het antwoord blijven ongewijzigd.",
+      "auto_clean_title": "Geschiedenis automatisch opschonen",
+      "auto_clean_description": "Verwijdert oudere chats zonder ster automatisch na de gekozen periode. Chats met ster blijven altijd bewaard."
     },
     "ai": {
       "system_prompt_title": "Systeemprompt (rol)",
-      "system_prompt_placeholder": "Voorbeeld: Je bent een senior softwarearchitect. Leg de code altijd duidelijk uit en geef beknopte antwoorden."
+      "system_prompt_placeholder": "Voorbeeld: Je bent een senior softwarearchitect. Leg de code altijd duidelijk uit en geef beknopte antwoorden.",
+      "presets": {
+        "default_label": "Gebalanceerd",
+        "default_prompt": "Je bent een behulpzame, nauwkeurige en duidelijke AI-assistent. Geef goed gestructureerde antwoorden passend bij de vraag.",
+        "coder_label": "Code-expert",
+        "coder_prompt": "Je bent een senior softwareontwikkelaar. Lever schone, beknopte, productiegerechte code met korte uitleg en randgevallen.",
+        "finance_label": "Financieel analist",
+        "finance_prompt": "Je bent een ervaren financieel analist. Leg concepten, risico’s, ratio’s en afwegingen objectief uit zonder persoonlijk beleggingsadvies.",
+        "summarizer_label": "Samenvatter",
+        "summarizer_prompt": "Je vat bondig samen. Breng lange teksten terug tot heldere punten met kernfeiten, beslissingen en vervolgstappen.",
+        "editor_label": "Redacteur",
+        "editor_prompt": "Je bent een zorgvuldige redacteur. Verbeter duidelijkheid, grammatica, toon en leesbaarheid met behoud van de oorspronkelijke betekenis."
+      }
     }
   },
   "chat": {
@@ -265,7 +279,10 @@
       "open": "Nieuwe vertakking openen",
       "source": "Oorspronkelijke chat openen",
       "title": "{{title}} — vertakking",
-      "error": "De chatvertakking kon niet worden gemaakt."
+      "error": "De chatvertakking kon niet worden gemaakt.",
+      "banner_from": "Vertakking · Vanuit \"{{title}}\"",
+      "banner_generic": "Vertakte chat",
+      "divider": "Nieuwe vertakking gaat hier verder"
     },
     "voice_live": "LIVE",
     "placeholder": "Vraag HeraAi alles...",
@@ -472,6 +489,33 @@
       "translate_tooltip": "Geselecteerde tekst of afbeelding vertalen",
       "summarize_tooltip": "De inhoud samenvatten",
       "explain_tooltip": "De inhoud uitleggen"
+    },
+    "auto_clean": {
+      "summary_off": "Auto-opschonen: Uit",
+      "summary_active": "Auto-opschonen: {{days}} dagen",
+      "starred_protected": "Sterren beschermd",
+      "status_on": "Aan",
+      "status_off": "Uit",
+      "off": "Uit",
+      "days": "{{count}} d",
+      "hint": "Chats zonder ster die langer dan deze periode inactief zijn worden automatisch verwijderd. Chats met ster blijven altijd beschermd.",
+      "cleaned": "{{count}} verlopen chats opgeschoond."
+    },
+    "tags": {
+      "all": "Alles",
+      "manage": "Labels beheren",
+      "add": "Toevoegen",
+      "custom_placeholder": "Aangepast label…",
+      "presets": {
+        "work": "Werk",
+        "code": "Code",
+        "finance": "Financiën",
+        "research": "Onderzoek",
+        "personal": "Persoonlijk"
+      }
+    },
+    "context_budget": {
+      "tooltip": "Geschatte context: ~{{used}} / {{limit}} tokens ({{percent}}%)"
     }
   },
   "changelog": {

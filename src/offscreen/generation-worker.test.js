@@ -2,7 +2,9 @@ import { describe, expect, it, vi } from 'vitest'
 
 import {
   HEARTBEAT_INTERVAL_MS,
+  MAX_GENERATION_DURATION_MS,
   SNAPSHOT_THROTTLE_MS,
+  STREAM_IDLE_TIMEOUT_MS,
   createGenerationWorkerRuntime,
 } from './generation-worker.js'
 import { cleanupOrphanAttachments, putAttachment } from '../lib/attachmentStore.js'
@@ -306,6 +308,91 @@ describe('generation worker runtime', () => {
       cancelled: true,
       content: 'visible',
       errorCode: null,
+    }))
+  })
+
+  it('aborts and errors when a stream stays idle past STREAM_IDLE_TIMEOUT_MS', async () => {
+    let capturedSignal
+    let currentTime = 1_000
+    let heartbeatCallback = null
+    const emit = vi.fn()
+    const engines = createEngines()
+    engines.streamChat.mockImplementation((_messages, _options, _keys, signal) => {
+      capturedSignal = signal
+      return {
+        [Symbol.asyncIterator]() { return this },
+        next() {
+          return new Promise((_resolve, reject) => {
+            signal.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')), { once: true })
+          })
+        },
+      }
+    })
+    const runtime = createGenerationWorkerRuntime({
+      emit,
+      engines,
+      now: () => currentTime,
+      setIntervalFn: (callback) => {
+        heartbeatCallback = callback
+        return 1
+      },
+      clearIntervalFn: vi.fn(),
+    })
+
+    const task = runtime.handleMessage({ kind: 'start', jobId: 'job-idle', mode: 'chat' })
+    await vi.waitFor(() => expect(capturedSignal).toBeInstanceOf(AbortSignal))
+
+    currentTime += STREAM_IDLE_TIMEOUT_MS
+    heartbeatCallback()
+    await task
+
+    expect(capturedSignal.aborted).toBe(true)
+    expect(emit).toHaveBeenCalledWith(expect.objectContaining({
+      kind: 'error',
+      jobId: 'job-idle',
+      code: 'timeout',
+    }))
+  })
+
+  it('aborts and errors when a stream exceeds MAX_GENERATION_DURATION_MS despite activity', async () => {
+    let capturedSignal
+    let currentTime = 1_000
+    let heartbeatCallback = null
+    const emit = vi.fn()
+    const engines = createEngines()
+    engines.streamChat.mockImplementation((_messages, _options, _keys, signal) => {
+      capturedSignal = signal
+      return (async function* slowStream() {
+        yield { event: 'chunk', data: { text: 'alive' } }
+        await new Promise((_resolve, reject) => {
+          signal.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')), { once: true })
+        })
+      })()
+    })
+    const runtime = createGenerationWorkerRuntime({
+      emit,
+      engines,
+      now: () => currentTime,
+      setIntervalFn: (callback) => {
+        heartbeatCallback = callback
+        return 1
+      },
+      clearIntervalFn: vi.fn(),
+    })
+
+    const task = runtime.handleMessage({ kind: 'start', jobId: 'job-max', mode: 'chat' })
+    await vi.waitFor(() => expect(capturedSignal).toBeInstanceOf(AbortSignal))
+
+    currentTime += MAX_GENERATION_DURATION_MS
+    heartbeatCallback()
+    await task
+
+    expect(capturedSignal.aborted).toBe(true)
+    expect(emit).toHaveBeenCalledWith(expect.objectContaining({
+      kind: 'error',
+      jobId: 'job-max',
+      code: 'timeout',
+      content: 'alive',
     }))
   })
 })

@@ -213,11 +213,25 @@
       "accent_color": "Color de acento",
       "custom_accent_color": "Color de acento personalizado",
       "sources_title": "Mostrar fuentes",
-      "sources_description": "Muestra tarjetas de fuentes en las que se puede hacer clic debajo de las respuestas de investigación. Los marcadores de cita de la respuesta no cambian."
+      "sources_description": "Muestra tarjetas de fuentes en las que se puede hacer clic debajo de las respuestas de investigación. Los marcadores de cita de la respuesta no cambian.",
+      "auto_clean_title": "Limpieza automática del historial",
+      "auto_clean_description": "Elimina automáticamente los chats antiguos sin destacar tras el período elegido. Los destacados se conservan siempre."
     },
     "ai": {
       "system_prompt_title": "Prompt del sistema (rol)",
-      "system_prompt_placeholder": "Ejemplo: Eres un arquitecto de software sénior. Explica siempre el código con claridad y da respuestas concisas."
+      "system_prompt_placeholder": "Ejemplo: Eres un arquitecto de software sénior. Explica siempre el código con claridad y da respuestas concisas.",
+      "presets": {
+        "default_label": "Equilibrado",
+        "default_prompt": "Eres un asistente de IA útil, preciso y claro. Da respuestas bien estructuradas y adaptadas a la pregunta.",
+        "coder_label": "Experto en código",
+        "coder_prompt": "Eres un ingeniero de software sénior. Entrega código limpio, mínimo y listo para producción con explicaciones técnicas breves y casos límite.",
+        "finance_label": "Analista financiero",
+        "finance_prompt": "Eres un analista financiero experimentado. Explica conceptos, riesgos, ratios y compensaciones de forma objetiva sin dar asesoramiento de inversión personal.",
+        "summarizer_label": "Resumidor",
+        "summarizer_prompt": "Eres un resumidor conciso. Condensa contenido extenso en viñetas claras con datos clave, decisiones y acciones.",
+        "editor_label": "Editor",
+        "editor_prompt": "Eres un editor cuidadoso. Mejora la claridad, gramática, tono y fluidez conservando el significado y la voz original."
+      }
     }
   },
   "chat": {
@@ -265,7 +279,10 @@
       "open": "Abrir una nueva rama",
       "source": "Abrir el chat original",
       "title": "{{title}} — rama",
-      "error": "No se pudo crear la rama del chat."
+      "error": "No se pudo crear la rama del chat.",
+      "banner_from": "Rama · Desde «{{title}}»",
+      "banner_generic": "Chat ramificado",
+      "divider": "La nueva rama continúa aquí"
     },
     "voice_live": "EN DIRECTO",
     "placeholder": "Pregunta lo que quieras a HeraAi...",
@@ -472,6 +489,33 @@
       "translate_tooltip": "Traducir el texto o la imagen seleccionados",
       "summarize_tooltip": "Resumir el contenido",
       "explain_tooltip": "Explicar el contenido"
+    },
+    "auto_clean": {
+      "summary_off": "Limpieza automática: No",
+      "summary_active": "Limpieza automática: {{days}} días",
+      "starred_protected": "Destacados protegidos",
+      "status_on": "Sí",
+      "status_off": "No",
+      "off": "No",
+      "days": "{{count}} d",
+      "hint": "Los chats sin destacar inactivos más tiempo que este período se eliminarán automáticamente. Los destacados siempre se protegen.",
+      "cleaned": "Se limpiaron {{count}} chats caducados."
+    },
+    "tags": {
+      "all": "Todo",
+      "manage": "Gestionar etiquetas",
+      "add": "Añadir",
+      "custom_placeholder": "Etiqueta personalizada…",
+      "presets": {
+        "work": "Trabajo",
+        "code": "Código",
+        "finance": "Finanzas",
+        "research": "Investigación",
+        "personal": "Personal"
+      }
+    },
+    "context_budget": {
+      "tooltip": "Contexto estimado: ~{{used}} / {{limit}} tokens ({{percent}}%)"
     }
   },
   "changelog": {

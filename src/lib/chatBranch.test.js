@@ -36,7 +36,8 @@ describe('chat branches', () => {
     expect(branch).toMatchObject({
       id: 'branch-1', title: 'Branch of Research', isTitleCustom: true, isStarred: false,
       syncPolicy: 'local_only', createdAt: 42, updatedAt: 42,
-      branchFrom: { sessionId: 'parent', messageId: 'retry' },
+      branchFrom: { sessionId: 'parent', messageId: 'retry', sourceTitle: 'Research' },
+      branchOriginCount: 4,
       activeAttachmentIds: ['first-file'], activeWebUrls: ['https://example.org/first'],
     })
     const [welcome, question, answer, retry] = branch.messages

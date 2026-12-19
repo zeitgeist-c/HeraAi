@@ -294,9 +294,8 @@ describe('local fallback provider fairness and need signals', () => {
       text: '```js\nconst a = 1\n``` bu ne yapar?',
       candidates: MODEL_CATALOG,
     })).toMatchObject({
-      // Katalog Kasim 2026'da sabitlendi: kodlama puani en yuksek hizli
-      // modellerden Nemotron 3.5 Super VL (Q4) one cikiyor.
-      modelKey: 'openrouter:nvidia/nemotron-3.5-super-vl:free',
+      // Gemini Helium has the highest coding score (5) and fast speed.
+      modelKey: 'gemini:gemini-helium',
       reasonCode: 'coding',
     })
   })
@@ -306,8 +305,8 @@ describe('local fallback provider fairness and need signals', () => {
       text: 'X ve Y yaklaşımlarını karşılaştır, neden biri daha iyi? Hangisini seçmeliyim?',
       candidates: MODEL_CATALOG,
     })).toMatchObject({
-      // Kalite barajini gecen en hizli model Super VL.
-      modelKey: 'openrouter:nvidia/nemotron-3.5-super-vl:free',
+      // Gemini Helium is fast and has the highest quality score (5).
+      modelKey: 'gemini:gemini-helium',
       reasonCode: 'complex_reasoning',
     })
   })
@@ -317,8 +316,8 @@ describe('local fallback provider fairness and need signals', () => {
       text: 'Fotoğraf makinesi nasıl çalışır? Özetle anlat.',
       candidates: MODEL_CATALOG,
     })).toMatchObject({
-      // Hizli kademede baraji gecen ilk model Lightning.
-      modelKey: 'openrouter:nvidia/nemotron-3.5-lightning:free',
+      // First fast model meeting the medium quality bar is Gemini Helium.
+      modelKey: 'gemini:gemini-helium',
       reasonCode: 'fast',
     })
   })
@@ -334,13 +333,13 @@ describe('local fallback provider fairness and need signals', () => {
   })
 
   it('routes hard image questions to a quality-gated image model', () => {
-    // Gorsel destekli ve kaliteli: Super VL.
+    // Fastest highest-quality vision model is Gemini Helium.
     expect(selectLocalFallback({
       text: 'Bu iki grafiği karşılaştır, neden farklı? Hangisi doğru?',
       mimeTypes: ['image/png'],
       candidates: MODEL_CATALOG,
     })).toMatchObject({
-      modelKey: 'openrouter:nvidia/nemotron-3.5-super-vl:free',
+      modelKey: 'gemini:gemini-helium',
       reasonCode: 'vision',
     })
   })
@@ -349,7 +348,7 @@ describe('local fallback provider fairness and need signals', () => {
     expect(selectLocalFallback({ text: 'm'.repeat(299), candidates: MODEL_CATALOG }).modelKey)
       .toBe('gemini:gemini-3.5-flash-lite')
     expect(selectLocalFallback({ text: 'm'.repeat(1501), candidates: MODEL_CATALOG }))
-      .toMatchObject({ modelKey: 'openrouter:nvidia/nemotron-3.5-lightning:free', reasonCode: 'fast' })
+      .toMatchObject({ modelKey: 'gemini:gemini-helium', reasonCode: 'fast' })
   })
 })
 

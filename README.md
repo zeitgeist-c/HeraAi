@@ -34,18 +34,21 @@ HeraAi lives in Chrome's Side Panel. It talks to Gemini and OpenRouter Free, sea
 | Capability | Detail |
 |---|---|
 | **Side panel** | stays open beside the page; does not cover what you are reading |
-| **Two providers** | Gemini (3 models), OpenRouter Free (2 models) |
+| **Two providers** | Gemini (4 models), OpenRouter Free (2 models) |
 | **Streaming chat** | SSE for Gemini and OpenRouter |
+| **History tools** | tags per chat, automatic cleanup (off / 7 / 30 / 90 days, starred chats kept), search |
 | **Vision input** | images and PDF pages inline, plus screen-region capture |
 | **URL context** | reads a public page directly instead of scraping it |
 | **Ask about this page** | send selected text or the current page to the composer, then preview it and choose an action |
 | **Request context** | review attachments and URLs, and omit individual items or chat history for one request |
 | **Quick commands** | save and reuse prompts for text, images, or files on this device |
-| **Chat branches** | start an independent conversation from a message and return to the original |
+| **Chat branches** | start an independent conversation from a message, with a branch banner and in-chat divider, and return to the original |
 | **Inline sources** | open a research citation next to the claim and inspect the link or available excerpt |
+| **Context counter** | a live estimate under the message box against a 250,000 token budget |
 | **Tavily fallback** | web search plus page extraction when URL context cannot reach a page |
 | **Key rotation** | primary key or balanced rotation, with automatic failover, cooldown and retry timing |
-| **Model catalogue** | choose from a fixed list of three Gemini models and two Nemotron models |
+| **Model catalogue** | choose from a fixed list of four Gemini models and two Nemotron models |
+| **Role presets** | one-click system prompts in Settings: Balanced, Code Expert, Finance Analyst, Summarizer, Editor |
 | **Local vault** | keys encrypted in IndexedDB on the device |
 | **Optional sync** | Google sign-in, end-to-end encrypted, through Firebase/Firestore |
 | **Backup and sync status** | see the last successful sync, queued operations, and backup preparation time, then preview a backup before restoring |
@@ -64,7 +67,7 @@ The main surface, sized for a side panel.
 - **Header** — session title, rename, search inside the chat, export as Markdown, copy the whole chat, open in a full page, new chat, and the *more* menu.
 - **Welcome state** — `Hello, how can I help?` with four starter cards: **Translate**, **Summarize**, **Select from screen** (crop a region and ask about it), and **Attach a file** (image, PDF, document or text). Web research is no longer a welcome card.
 - **Composer** — the message box, plus tools for attach, voice input, screen-region capture, OCR from an attached image, translate the selection, and the send button.
-- **Footer** — the active model pill (`Gemini 3.5 Flash Lite` with a `GEMINI` tag), and the standing note that AI can be wrong and important facts should be checked.
+- **Footer** — the active model pill (`Gemini 3.5 Flash Lite` with a `GEMINI` tag), a context counter against the 250,000 token budget, and the standing note that AI can be wrong and important facts should be checked.
 
 The panel is deliberately narrow: one column, one composer, no sidebars competing for space.
 
@@ -100,7 +103,7 @@ The *more* menu, opened from the header:
 
 The pill at the bottom opens the picker. Models are grouped by provider — `GEMINI` first, then `OPENROUTER` — and each entry shows the model name and whether it accepts images (the camera icon).
 
-Choosing a model changes the active provider for the next message. OpenRouter offers Nemotron 3.5 Lightning and Super VL for text. Only Super VL accepts images.
+Choosing a model changes the active provider for the next message. Gemini offers 3.5 Flash Lite, 3.6 Flash, 4 Hydrogen and Helium — all accept images and PDF pages. OpenRouter offers Nemotron 3.5 Lightning and Super VL for text. Only Super VL accepts images.
 
 ### 5. General settings
 
@@ -110,7 +113,8 @@ Choosing a model changes the active provider for the next message. OpenRouter of
 - **Appearance** — `System default`, `Light theme`, `Dark theme`, plus an accent colour picker.
 - **Language** — 13 languages for the whole interface.
 - **Show sources** — whether a research answer renders its source cards.
-- **System prompt** — the base instruction sent with every conversation (empty by default; you write your own). Editing it changes the assistant's default behaviour for your account, not for anyone else.
+- **Auto-clean history** — off, 7, 30 or 90 days; unstarred chats inactive longer than the period are removed automatically, starred chats are always kept.
+- **System prompt** — the base instruction sent with every conversation (empty by default; you write your own). Editing it changes the assistant's default behaviour for your account, not for anyone else. Quick role presets (Balanced, Code Expert, Finance Analyst, Summarizer, Editor) fill it in with one click.
 
 `Save and continue` applies the changes.
 
@@ -120,7 +124,7 @@ Choosing a model changes the active provider for the next message. OpenRouter of
 
 | Provider | Models | Streaming | Vision |
 |---|---|---|---|
-| **Gemini** | 3 (3.5 Flash Lite → 4 Hydrogen) | SSE | yes, images and PDF pages |
+| **Gemini** | 4 (3.5 Flash Lite → Gemini Helium) | SSE | yes, images and PDF pages |
 | **OpenRouter Free** | 2 | SSE | yes, select models |
 
 Plus **Tavily** for web search and page extraction, used when URL context cannot reach a page.
@@ -154,7 +158,7 @@ Then load the built folder as an unpacked extension:
 2. `Load unpacked` → pick `dist/`.
 3. Open the side panel from the toolbar.
 
-Tests (58 files, 1,111 tests):
+Tests (62 files, 1,128 tests):
 
 ```powershell
 npm run test:run      # watch mode: npm test

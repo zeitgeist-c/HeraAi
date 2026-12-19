@@ -1,9 +1,37 @@
 // Patch notes data file. For a new version add { version, date, changes } at the top.
 // changes: { tr: [...], en: [...] } - a short, compact bullet list; the tr/en counts
 // must match.
-import manifest from '../../manifest.json';
+import { LATEST_VERSION as versionFromManifest } from './version.js';
 
 export const CHANGELOG = Object.freeze([
+{
+  version: '1.13.0',
+  date: '2026-12-19',
+  changes: {
+    tr: [
+      'Gemini Helium eklendi: Gemini grubunun dördüncü modeli, hızlı ve hem görsel hem PDF destekli',
+      'Takılı zamanlayıcı ve yarım kalan akış mesajı düzeltildi: 3 dakika hareketsizlik ve 10 dakika toplam süre sınırı, 12 dakika servis çalışanı yaşam süresi; sahipsiz mesajlar açılışta onarılır',
+      'Yeni dal geçişi: üstte dal şeridi, sohbet içinde dal ayracı ve geçmişte dal simgesi',
+      'Otomatik geçmiş temizleme: Kapalı, 7, 30 veya 90 gün; yıldızlı sohbetler her zaman korunur',
+      'Geçmiş etiketleri: hazır ve özel etiketler, en fazla üç etiket ve etiket filtresi',
+      'Yazı kutusunun altında 250.000 token bağlam sayacı',
+      'Ayarlar içinde tek tıkla seçilen hızlı rol profilleri: Dengeli, Kod Uzmanı, Finans Analisti, Özetçi, Editör',
+      'Daha hızlı açılış: istatistik ve yama notları ayrı parça olarak yüklenir',
+      'Bağımlılık güncellemeleri ve güvenlik yamaları uygulandı',
+    ],
+    en: [
+      'Gemini Helium added: the fourth model in the Gemini group, fast and supports both images and PDFs',
+      'Fixed the stuck timer and half-finished streaming message: 3 minute idle limit and 10 minute total limit, 12 minute service worker lifetime; orphaned messages are repaired on load',
+      'New branch flow: branch banner at the top, a divider inside the chat, and a branch icon in history',
+      'Automatic history cleanup: Off, 7, 30 or 90 days; starred chats are always kept',
+      'History tags: preset and custom tags, up to three per chat, with a tag filter',
+      'A 250,000 token context counter under the message box',
+      'One-click role presets in Settings: Balanced, Code Expert, Finance Analyst, Summarizer, Editor',
+      'Faster startup: statistics and release notes now load as separate chunks',
+      'Dependency updates and security patches applied',
+    ],
+  },
+},
 {
   version: '1.12.15',
   date: '2026-12-17',
@@ -1276,4 +1304,4 @@ export const CHANGELOG = Object.freeze([
 // with package.json in the release flow). CHANGELOG is only the patch note list;
 // even if an entry is skipped for a version, the header does not show the old
 // version.
-export const LATEST_VERSION = manifest.version ?? CHANGELOG[0]?.version ?? null
+export const LATEST_VERSION = versionFromManifest ?? CHANGELOG[0]?.version ?? null

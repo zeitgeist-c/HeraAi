@@ -213,11 +213,25 @@
       "accent_color": "Vurgu Rengi",
       "custom_accent_color": "Özel vurgu rengi",
       "sources_title": "Kaynakları Göster",
-      "sources_description": "Araştırma yanıtlarının altında tıklanabilir kaynak kartlarını gösterir. Yanıttaki atıf işaretleri değişmez."
+      "sources_description": "Araştırma yanıtlarının altında tıklanabilir kaynak kartlarını gösterir. Yanıttaki atıf işaretleri değişmez.",
+      "auto_clean_title": "Otomatik Geçmiş Temizleme",
+      "auto_clean_description": "Seçilen süreden eski yıldızsız sohbetleri otomatik olarak temizler. Yıldızlı sohbetler her zaman korunur."
     },
     "ai": {
       "system_prompt_title": "Sistem Komutu (System Prompt)",
-      "system_prompt_placeholder": "Örneğin: Sen kıdemli bir yazılım mimarısın. Her zaman kodu açıklayarak kısa ve net cevaplar ver."
+      "system_prompt_placeholder": "Örneğin: Sen kıdemli bir yazılım mimarısın. Her zaman kodu açıklayarak kısa ve net cevaplar ver.",
+      "presets": {
+        "default_label": "Dengeli",
+        "default_prompt": "Yardımsever, doğru ve açık bir yapay zekâ asistanısın. Soruya uygun, düzenli ve anlaşılır yanıtlar ver.",
+        "coder_label": "Kod Uzmanı",
+        "coder_prompt": "Kıdemli bir yazılım mühendisisin. Temiz, sade ve üretime hazır kodlar üret; kısa teknik açıklamalar ekle ve uç durumlara dikkat çek.",
+        "finance_label": "Finans Analisti",
+        "finance_prompt": "Deneyimli bir finans analistisin. Kavramları, riskleri, oranları ve artı-eksileri tarafsız ve net biçimde açıkla; kişisel yatırım tavsiyesi verme.",
+        "summarizer_label": "Özetçi",
+        "summarizer_prompt": "Kısa ve net bir özetçisin. Uzun içerikleri temel olgular, kararlar ve yapılacaklar halinde öz maddelere indirge.",
+        "editor_label": "Editör",
+        "editor_prompt": "Dikkatli bir metin editörüsün. Özgün anlamı ve üslubu koruyarak açıklığı, dil bilgisini, tonu ve akışı iyileştir."
+      }
     }
   },
   "chat": {
@@ -265,7 +279,10 @@
       "open": "Yeni dal aç",
       "source": "Kaynak sohbeti aç",
       "title": "{{title}} — yeni dal",
-      "error": "Sohbet dalı oluşturulamadı."
+      "error": "Sohbet dalı oluşturulamadı.",
+      "banner_from": "Dal · \"{{title}}\" sohbetinden",
+      "banner_generic": "Dallanmış sohbet",
+      "divider": "Yeni dal buradan devam ediyor"
     },
     "placeholder": "HeraAi'a istediğini sor...",
     "ai_disclaimer": "Yapay zeka hata yapabilir.\nÖnemli bilgileri kontrol edin.",
@@ -472,6 +489,33 @@
       "translate_tooltip": "Seçili metni veya görseli çevir",
       "summarize_tooltip": "İçeriği özetle",
       "explain_tooltip": "İçeriği açıkla"
+    },
+    "auto_clean": {
+      "summary_off": "Otomatik temizleme: Kapalı",
+      "summary_active": "Otomatik temizleme: {{days}} gün",
+      "starred_protected": "Yıldızlılar korunur",
+      "status_on": "Açık",
+      "status_off": "Kapalı",
+      "off": "Kapalı",
+      "days": "{{count}} gün",
+      "hint": "Bu süreden uzun süredir kullanılmayan yıldızsız sohbetler otomatik silinir. Yıldızlı sohbetler her zaman korunur.",
+      "cleaned": "{{count}} süresi dolan sohbet temizlendi."
+    },
+    "tags": {
+      "all": "Tümü",
+      "manage": "Etiketleri yönet",
+      "add": "Ekle",
+      "custom_placeholder": "Özel etiket…",
+      "presets": {
+        "work": "İş",
+        "code": "Kod",
+        "finance": "Finans",
+        "research": "Araştırma",
+        "personal": "Kişisel"
+      }
+    },
+    "context_budget": {
+      "tooltip": "Tahmini bağlam: ~{{used}} / {{limit}} token (%{{percent}})"
     }
   },
   "changelog": {

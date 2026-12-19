@@ -34,13 +34,16 @@ HeraAi Chrome Yan Panel'de yaşar. Gemini ve OpenRouter Free ile sohbet eder, Ta
 | Yetenek | Ayrıntı |
 |---|---|
 | **Yan panel** | okuduğun sayfanın yanında açık kalır; sayfayı kapatmaz |
-| **İki sağlayıcı** | Gemini (3 model), OpenRouter Free (2 model) |
+| **İki sağlayıcı** | Gemini (4 model), OpenRouter Free (2 model) |
 | **Akan sohbet** | Gemini ve OpenRouter'da SSE |
+| **Geçmiş araçları** | sohbet etiketleri, otomatik temizleme (kapalı / 7 / 30 / 90 gün, yıldızlı sohbetler korunur), arama |
 | **Görsel girdi** | görseller ve PDF sayfaları satır içi, ayrıca ekran alanı yakalama |
 | **URL Context** | herkese açık bir sayfayı kazımak yerine doğrudan okur |
 | **Tavily yedeği** | URL Context sayfaya ulaşamadığında web arama ve sayfa çıkarma |
 | **Anahtar rotasyonu** | ana anahtar veya dengeli rotasyon; otomatik geçiş, dinlenme ve yeniden deneme saati |
-| **Model kataloğu** | üç Gemini ve iki Nemotron modeli arasından seçim yap |
+| **Model kataloğu** | dört Gemini ve iki Nemotron modeli arasından seçim yap |
+| **Rol profilleri** | Ayarlar içinde tek tıkla sistem komutu: Dengeli, Kod Uzmanı, Finans Analisti, Özetçi, Editör |
+| **Bağlam sayacı** | yazı kutusunun altında 250.000 token bütçesine karşı canlı tahmin |
 | **Yerel kasa** | anahtarlar cihazda IndexedDB içinde şifreli |
 | **İsteğe bağlı eşitleme** | Google girişi, uçtan uca şifreli, Firebase/Firestore üzerinden |
 | **Arayüz** | 13 dil, açık / koyu / sistem |
@@ -58,7 +61,7 @@ Ana yüzey, yan panel boyutuna göre.
 - **Başlık** — oturum adı, yeniden adlandırma, sohbet içinde arama, Markdown olarak dışa aktarma, bütün sohbeti kopyalama, tam sayfada açma, yeni sohbet ve *daha fazla* menüsü.
 - **Karşılama** — `Merhaba, nasıl yardımcı olabilirim?` ve dört başlangıç kartı: **Çevir**, **Özetle**, **Ekrandan seç** (alan kırp ve sor), **Dosya ekle** (görsel, PDF, belge veya metin). Web araştırması artık karşılama kartı değil.
 - **Yazı alanı** — mesaj kutusu ve ekleme, sesli giriş, ekrandan alan seçme, ekli görselden OCR, seçileni çevirme ve gönderme araçları.
-- **Alt çubuk** — etkin model rozeti (`Gemini 3.5 Flash Lite`, `GEMINI` etiketiyle) ve yapay zekânın hata yapabileceği, önemli bilgilerin kontrol edilmesi gerektiği notu.
+- **Alt çubuk** — etkin model rozeti (`Gemini 3.5 Flash Lite`, `GEMINI` etiketiyle), 250.000 token bütçesine karşı bağlam sayacı ve yapay zekânın hata yapabileceği, önemli bilgilerin kontrol edilmesi gerektiği notu.
 
 Panel bilerek dar: tek sütun, tek yazı alanı, yer için yarışan yan çubuk yok.
 
@@ -94,7 +97,7 @@ Başlıktan açılan *daha fazla* menüsü:
 
 Alttaki rozet seçiciyi açar. Modeller sağlayıcıya göre gruplanır — önce `GEMINI`, sonra `OPENROUTER` — ve her giriş model adını ve görsel kabul edip etmediğini (kamera simgesi) gösterir.
 
-Model seçmek sonraki mesaj için etkin sağlayıcıyı değiştirir. OpenRouter metin için Nemotron 3.5 Lightning ve Super VL modellerini sunar. Görselleri yalnız Super VL kabul eder.
+Model seçmek sonraki mesaj için etkin sağlayıcıyı değiştirir. Gemini 3.5 Flash Lite, 3.6 Flash, 4 Hydrogen ve Helium modellerini sunar — hepsi görsel ve PDF sayfası kabul eder. OpenRouter metin için Nemotron 3.5 Lightning ve Super VL modellerini sunar. Görselleri yalnız Super VL kabul eder.
 
 ### 5. Genel ayarlar
 
@@ -104,7 +107,8 @@ Model seçmek sonraki mesaj için etkin sağlayıcıyı değiştirir. OpenRouter
 - **Görünüm** — `Sistem Varsayılanı`, `Açık Tema`, `Koyu Tema`, ayrıca vurgu rengi seçici.
 - **Dil** — tüm arayüz için 13 dil.
 - **Kaynakları göster** — araştırma cevabının kaynak kartlarını gösterip göstermeyeceği.
-- **Sistem komutu** — her konuşmayla gönderilen temel talimat (`Sen genel amaçlı bir yapay zekâ asistanısın…`). Düzenlemek asistanın senin hesabındaki varsayılan davranışını değiştirir, başkasınınkini değil.
+- **Otomatik geçmiş temizleme** — kapalı, 7, 30 veya 90 gün; bu süreden uzun süre kullanılmayan yıldızsız sohbetler otomatik silinir, yıldızlı sohbetler her zaman korunur.
+- **Sistem komutu** — her konuşmayla gönderilen temel talimat (varsayılan boş; kendin yazarsın). Düzenlemek asistanın senin hesabındaki varsayılan davranışını değiştirir, başkasınınkini değil. Hızlı rol profilleri (Dengeli, Kod Uzmanı, Finans Analisti, Özetçi, Editör) tek tıkla doldurur.
 
 `Kaydet ve Devam Et` değişiklikleri uygular.
 
@@ -114,7 +118,7 @@ Model seçmek sonraki mesaj için etkin sağlayıcıyı değiştirir. OpenRouter
 
 | Sağlayıcı | Modeller | Akış | Görsel |
 |---|---|---|---|
-| **Gemini** | 3 (3.5 Flash Lite → 4 Hydrogen) | SSE | evet, görsel ve PDF sayfası |
+| **Gemini** | 4 (3.5 Flash Lite → Gemini Helium) | SSE | evet, görsel ve PDF sayfası |
 | **OpenRouter Free** | 2 | SSE | evet, seçili modeller |
 
 Ayrıca **Tavily**: URL Context bir sayfaya ulaşamadığında web arama ve sayfa çıkarma.

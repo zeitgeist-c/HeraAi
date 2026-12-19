@@ -14,12 +14,13 @@ import {
 } from './models.js'
 
 describe('provider-aware model catalog', () => {
-  it('contains three Gemini models and two OpenRouter models', () => {
-    expect(MODEL_CATALOG).toHaveLength(5)
+  it('contains four Gemini models and two OpenRouter models', () => {
+    expect(MODEL_CATALOG).toHaveLength(6)
     expect(MODEL_CATALOG.map(model => [model.provider, model.modelId])).toEqual([
       ['gemini', 'gemini-3.5-flash-lite'],
       ['gemini', 'gemini-3.6-flash'],
       ['gemini', 'gemini-4-hydrogen'],
+      ['gemini', 'gemini-helium'],
       ['openrouter', 'nvidia/nemotron-3.5-lightning:free'],
       ['openrouter', 'nvidia/nemotron-3.5-super-vl:free'],
     ])
@@ -32,6 +33,7 @@ describe('provider-aware model catalog', () => {
       'gemini-3.5-flash-lite': 'fast',
       'gemini-3.6-flash': 'medium',
       'gemini-4-hydrogen': 'slow',
+      'gemini-helium': 'fast',
       'nvidia/nemotron-3.5-lightning:free': 'fast',
       'nvidia/nemotron-3.5-super-vl:free': 'medium',
     })
@@ -116,22 +118,25 @@ describe('provider-aware model catalog', () => {
 
   it('lists eligible automatic candidates as catalog keys filtered by capability', () => {
     expect(getAutoCandidateKeys()).toEqual(MODEL_CATALOG.map(model => model.key))
-    expect(getAutoCandidateKeys({ mode: 'chat' })).toHaveLength(5)
+    expect(getAutoCandidateKeys({ mode: 'chat' })).toHaveLength(6)
     expect(getAutoCandidateKeys({ mimeTypes: ['application/pdf'] })).toEqual([
       'gemini:gemini-3.5-flash-lite',
       'gemini:gemini-3.6-flash',
       'gemini:gemini-4-hydrogen',
+      'gemini:gemini-helium',
     ])
     expect(getAutoCandidateKeys({ mimeTypes: ['image/png'] })).toEqual([
       'gemini:gemini-3.5-flash-lite',
       'gemini:gemini-3.6-flash',
       'gemini:gemini-4-hydrogen',
+      'gemini:gemini-helium',
       'openrouter:nvidia/nemotron-3.5-super-vl:free',
     ])
     expect(getAutoCandidateKeys({ mode: 'web' })).toEqual([
       'gemini:gemini-3.5-flash-lite',
       'gemini:gemini-3.6-flash',
       'gemini:gemini-4-hydrogen',
+      'gemini:gemini-helium',
     ])
   })
 })

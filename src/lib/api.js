@@ -21,6 +21,7 @@ const GEMINI_STREAM_IDLE_TIMEOUT_MS = 180000
 const GEMINI_REASONING_MODELS = new Set([
   'gemini-3.6-flash',
   'gemini-4-hydrogen',
+  'gemini-helium',
 ])
 const TAVILY_TIMEOUT_MS = 15000
 const TAVILY_EXTRACT_TIMEOUT_MS = 30000
