@@ -62,7 +62,14 @@ import i18n from './i18n'
 import { recordGenerationResults, recordPromptStarted, recordToolUsage } from './lib/stats'
 import { getRawKey, resolveKeysForRequest } from './lib/keyManager'
 import { transcribeAudio } from './lib/voiceApi'
-import { appendLiveText, LiveTranscriber, supportsLiveDictation } from './lib/liveTranscribe'
+import {
+  appendLiveText,
+  classifyLiveError,
+  LIVE_TRANSCRIBE_MODELS,
+  liveKeyStatusFor,
+  LiveTranscriber,
+  supportsLiveDictation,
+} from './lib/liveTranscribe'
 import { resolveSystemInstructionConfig } from './lib/systemInstruction'
 import {
   requestsPreviousImage,
@@ -3706,72 +3713,91 @@ function App() {
     recorder.stop()
   }, [clearDictationTimers, resetDictation])
 
-  // Anlık dikte: anahtarlar sırayla denenir, ilk bağlanan kazanır. Bağlantı
-  // kurulamazsa false döner ve çağıran toplu yönteme düşer.
+  // Anlık dikte: model öncelikli sıra izlenir (önce tüm uygun anahtarlarda
+  // birincil model, sonra yedek model). Bağlantı kurulamazsa false döner ve
+  // çağıran toplu yönteme düşer.
   const beginLiveDictation = useCallback(async ({ stream, keys, startEpoch }) => {
     dictationBaseInputRef.current = composerInputRef.current?.value ?? ''
     dictationFinalsRef.current = ''
     dictationInterimRef.current = ''
     dictationLiveErrorRef.current = false
-    for (const entry of keys) {
-      if (startEpoch !== dictationStartEpochRef.current) return false
-      let raw = null
-      try { raw = await getRawKey('gemini', entry.id) } catch { continue }
-      if (!raw) continue
-      const sessionToken = { epoch: startEpoch }
-      let connectionClosed = false
-      const transcriber = new LiveTranscriber({
-        onInterim: interim => {
-          if (sessionToken !== dictationLiveTokenRef.current) return
-          dictationInterimRef.current = typeof interim === 'string' ? interim : ''
-          setInput(appendLiveText(appendLiveText(dictationBaseInputRef.current, dictationFinalsRef.current), dictationInterimRef.current))
-        },
-        onFinal: text => {
-          if (sessionToken !== dictationLiveTokenRef.current) return
-          dictationInterimRef.current = ''
-          dictationFinalsRef.current = appendLiveText(dictationFinalsRef.current, text)
-          setInput(appendLiveText(dictationBaseInputRef.current, dictationFinalsRef.current))
-        },
-        onError: () => {
-          if (sessionToken !== dictationLiveTokenRef.current) return
-          dictationLiveErrorRef.current = true
-        },
-        onClose: () => {
-          connectionClosed = true
-          if (sessionToken !== dictationLiveTokenRef.current || dictationPhaseRef.current !== 'streaming') return
-          dictationLiveErrorRef.current = true
-          releaseDictationStream()
-          void stopLiveDictation(true, 0)
-        },
-      })
-      try {
-        await transcriber.start({ apiKey: raw, stream })
-      } catch { continue }
-      if (startEpoch !== dictationStartEpochRef.current) {
-        await transcriber.abort()
-        return false
+    const invalidKeyIds = new Set()
+    for (const model of LIVE_TRANSCRIBE_MODELS) {
+      for (const entry of keys) {
+        if (startEpoch !== dictationStartEpochRef.current) return false
+        if (invalidKeyIds.has(entry.id)) continue
+        let raw = null
+        try { raw = await getRawKey('gemini', entry.id) } catch { continue }
+        if (!raw) continue
+        const sessionToken = { epoch: startEpoch }
+        let connectionClosed = false
+        let closeEvent = null
+        const transcriber = new LiveTranscriber({
+          onInterim: interim => {
+            if (sessionToken !== dictationLiveTokenRef.current) return
+            dictationInterimRef.current = typeof interim === 'string' ? interim : ''
+            setInput(appendLiveText(appendLiveText(dictationBaseInputRef.current, dictationFinalsRef.current), dictationInterimRef.current))
+          },
+          onFinal: text => {
+            if (sessionToken !== dictationLiveTokenRef.current) return
+            dictationInterimRef.current = ''
+            dictationFinalsRef.current = appendLiveText(dictationFinalsRef.current, text)
+            setInput(appendLiveText(dictationBaseInputRef.current, dictationFinalsRef.current))
+          },
+          onError: () => {
+            if (sessionToken !== dictationLiveTokenRef.current) return
+            dictationLiveErrorRef.current = true
+          },
+          onClose: event => {
+            connectionClosed = true
+            closeEvent = event
+            if (sessionToken !== dictationLiveTokenRef.current || dictationPhaseRef.current !== 'streaming') return
+            dictationLiveErrorRef.current = true
+            releaseDictationStream()
+            void stopLiveDictation(true, 0)
+          },
+        })
+        try {
+          await transcriber.start({ apiKey: raw, stream, model })
+        } catch (error) {
+          const code = classifyLiveError(error)
+          const keyStatus = liveKeyStatusFor(code)
+          if (keyStatus) reportVoiceKeyStatus({ keyId: entry.id, status: keyStatus })
+          if (code === 'api_key_invalid') invalidKeyIds.add(entry.id)
+          continue
+        }
+        if (startEpoch !== dictationStartEpochRef.current) {
+          await transcriber.abort()
+          return false
+        }
+        if (connectionClosed) {
+          await transcriber.abort()
+          if (closeEvent) {
+            const code = classifyLiveError(closeEvent)
+            const keyStatus = liveKeyStatusFor(code)
+            if (keyStatus) reportVoiceKeyStatus({ keyId: entry.id, status: keyStatus })
+            if (code === 'api_key_invalid') invalidKeyIds.add(entry.id)
+          }
+          continue
+        }
+        reportVoiceKeyStatus({ keyId: entry.id, status: 'success' })
+        dictationLiveRef.current = transcriber
+        dictationLiveTokenRef.current = sessionToken
+        dictationStreamRef.current = stream
+        dictationPhaseRef.current = 'streaming'
+        setDictationPhase('streaming')
+        setDictationSeconds(0)
+        const startedAt = Date.now()
+        dictationTimerRef.current = window.setInterval(() => {
+          setDictationSeconds(Math.floor((Date.now() - startedAt) / 1000))
+        }, 250)
+        dictationLimitRef.current = window.setTimeout(() => {
+          notifyError(t('chat.voice_max_duration', { seconds: DICTATION_MAX_DURATION_MS / 1000 }))
+          if (dictationPhaseRef.current === 'streaming') void stopLiveDictation(true)
+          else stopDictationRecording(true)
+        }, DICTATION_MAX_DURATION_MS)
+        return true
       }
-      if (connectionClosed) {
-        await transcriber.abort()
-        continue
-      }
-      reportVoiceKeyStatus({ keyId: entry.id, status: 'success' })
-      dictationLiveRef.current = transcriber
-      dictationLiveTokenRef.current = sessionToken
-      dictationStreamRef.current = stream
-      dictationPhaseRef.current = 'streaming'
-      setDictationPhase('streaming')
-      setDictationSeconds(0)
-      const startedAt = Date.now()
-      dictationTimerRef.current = window.setInterval(() => {
-        setDictationSeconds(Math.floor((Date.now() - startedAt) / 1000))
-      }, 250)
-      dictationLimitRef.current = window.setTimeout(() => {
-        notifyError(t('chat.voice_max_duration', { seconds: DICTATION_MAX_DURATION_MS / 1000 }))
-        if (dictationPhaseRef.current === 'streaming') void stopLiveDictation(true)
-        else stopDictationRecording(true)
-      }, DICTATION_MAX_DURATION_MS)
-      return true
     }
     return false
   }, [releaseDictationStream, reportVoiceKeyStatus, stopDictationRecording, stopLiveDictation, t])

@@ -2,7 +2,13 @@ import { GoogleGenAI, Modality } from '@google/genai'
 
 import { bytesToBase64 } from './audioUtils'
 
-export const LIVE_TRANSCRIBE_MODEL = 'gemini-3.5-transcribe-live'
+export const LIVE_TRANSCRIBE_PRIMARY_MODEL = 'gemini-transcribe-live-1'
+export const LIVE_TRANSCRIBE_FALLBACK_MODEL = 'gemini-3.5-transcribe-live'
+export const LIVE_TRANSCRIBE_MODELS = [
+  LIVE_TRANSCRIBE_PRIMARY_MODEL,
+  LIVE_TRANSCRIBE_FALLBACK_MODEL,
+]
+export const LIVE_TRANSCRIBE_MODEL = LIVE_TRANSCRIBE_PRIMARY_MODEL
 export const LIVE_SAMPLE_RATE = 16000
 const LIVE_CONNECT_TIMEOUT_MS = 8000
 const LIVE_FINISH_GRACE_MS = 1500
@@ -33,7 +39,40 @@ export function appendLiveText(current, text) {
 }
 
 export function createLiveClient(apiKey) {
-  return new GoogleGenAI({ apiKey })
+  return new GoogleGenAI({ apiKey, httpOptions: { apiVersion: 'v1beta' } })
+}
+
+export function classifyLiveError(error) {
+  const wsCode = Number(error?.code)
+  const rawText = [error?.reason, error?.message, error?.error?.message].filter(Boolean).join(' ')
+  const text = rawText.toLowerCase()
+  const directStatus = Number(error?.status || error?.error?.code || error?.code)
+  const status = Number.isInteger(directStatus) && directStatus >= 100 && directStatus <= 599
+    ? directStatus
+    : Number(rawText.match(/\b(400|401|403|404|408|429|500|502|503|504)\b/)?.[1] || 0)
+
+  if (error?.name === 'TimeoutError' || text.includes('live_connect_timeout') || status === 408 || status === 504) {
+    return 'timeout'
+  }
+  if (text.includes('quota') || text.includes('resource_exhausted')) return 'quota_exceeded'
+  if (status === 429 || text.includes('rate limit')) return 'rate_limited'
+  if (status === 401 || text.includes('api_key_invalid') || text.includes('api key not valid')) return 'api_key_invalid'
+  if (status === 403 || text.includes('permission_denied')) return 'permission_denied'
+  if (status === 404 || text.includes('not found')) return 'model_unavailable'
+  if (status >= 500 || wsCode === 1011) return 'service_unavailable'
+  if (status === 400 || wsCode === 1007) return 'invalid_request'
+  if (error instanceof TypeError || text.includes('fetch') || text.includes('network') || text.includes('websocket')) {
+    return 'network_error'
+  }
+  return 'live_connect_failed'
+}
+
+export function liveKeyStatusFor(code) {
+  if (code === 'rate_limited') return 'cooldown'
+  if (code === 'quota_exceeded') return 'quota_exceeded'
+  if (code === 'api_key_invalid') return 'error'
+  if (code === 'network_error') return 'network'
+  return null
 }
 
 function withTimeout(promise, ms, onTimeout) {
@@ -123,6 +162,7 @@ export class LiveTranscriber {
     this.onClose = onClose
     this.session = null
     this.audio = null
+    this.model = null
     this.sampleRate = LIVE_SAMPLE_RATE
     this.settled = false
   }
@@ -136,12 +176,13 @@ export class LiveTranscriber {
     if (typeof finalized === 'string' && finalized.trim()) this.onFinal(finalized.trim())
   }
 
-  async start({ apiKey, stream }) {
+  async start({ apiKey, stream, model = LIVE_TRANSCRIBE_MODEL }) {
     if (!apiKey) throw new Error('api_key_missing')
     if (!stream) throw new Error('empty_audio')
+    const resolvedModel = model || LIVE_TRANSCRIBE_MODEL
     const client = this.createClient(apiKey)
     const session = await withTimeout(client.live.connect({
-      model: LIVE_TRANSCRIBE_MODEL,
+      model: resolvedModel,
       config: {
         responseModalities: [Modality.TEXT],
         inputAudioTranscription: { languageCodes: [...this.languageCodes] },
@@ -154,15 +195,17 @@ export class LiveTranscriber {
       },
     }), LIVE_CONNECT_TIMEOUT_MS)
     this.session = session
+    this.model = resolvedModel
     try {
       this.audio = await this.createAudioStack(stream, chunk => this.sendPcm(chunk))
       this.sampleRate = this.audio.sampleRate || LIVE_SAMPLE_RATE
     } catch (error) {
       try { session.close() } catch { /* ignored */ }
       this.session = null
+      this.model = null
       throw error
     }
-    return { sampleRate: this.sampleRate }
+    return { sampleRate: this.sampleRate, model: resolvedModel }
   }
 
   sendPcm(chunk) {
@@ -200,6 +243,7 @@ export class LiveTranscriber {
   async dispose() {
     const session = this.session
     this.session = null
+    this.model = null
     try { session?.close?.() } catch { /* ignored */ }
     await this.stopAudio()
   }

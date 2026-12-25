@@ -5,6 +5,20 @@ import { LATEST_VERSION as versionFromManifest } from './version.js';
 
 export const CHANGELOG = Object.freeze([
 {
+  version: '1.13.1',
+  date: '2026-12-25',
+  changes: {
+    tr: [
+      'Anlık dikte artık önce gemini-transcribe-live-1 modelini tüm uygun Gemini anahtarlarında dener, bağlantı kurulamazsa gemini-3.5-transcribe-live yedeğine ve ardından toplu yazıya dökme moduna geçer',
+      'Canlı dikte bağlantısı v1beta API sürümünü kullanır; hatalar sınıflandırılır, geçersiz anahtarlar tekrar denenmeden atlanır ve hız sınırı, kota, anahtar veya ağ sorunları anahtar sağlığına yansıtılır',
+    ],
+    en: [
+      'Live dictation now tries gemini-transcribe-live-1 across all eligible Gemini keys first, then falls back to gemini-3.5-transcribe-live and finally to batch transcription if connection fails',
+      'Live dictation connections now use the v1beta API version; errors are classified, invalid keys are skipped without retrying, and rate-limit, quota, key, or network issues are reported to key health',
+    ],
+  },
+},
+{
   version: '1.13.0',
   date: '2026-12-19',
   changes: {

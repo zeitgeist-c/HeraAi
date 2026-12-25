@@ -68,6 +68,8 @@ const liveHarness = vi.hoisted(() => ({
   callbacks: null,
   finishCalls: 0,
   finishGate: null,
+  onStart: null,
+  startCalls: [],
 }));
 
 vi.mock('./lib/liveTranscribe', async (importOriginal) => {
@@ -77,7 +79,11 @@ vi.mock('./lib/liveTranscribe', async (importOriginal) => {
     supportsLiveDictation: () => liveHarness.forceLive || actual.supportsLiveDictation(),
     LiveTranscriber: class {
       constructor(callbacks) { liveHarness.callbacks = callbacks; }
-      async start() { return { sampleRate: 16000 }; }
+      async start(params) {
+        liveHarness.startCalls.push(params);
+        if (liveHarness.onStart) return liveHarness.onStart(params, liveHarness.callbacks);
+        return { sampleRate: 16000, model: params?.model };
+      }
       async finish() { liveHarness.finishCalls += 1; await liveHarness.finishGate; }
       async abort() {}
     },
@@ -89,6 +95,8 @@ function resetLiveHarness() {
   liveHarness.callbacks = null;
   liveHarness.finishCalls = 0;
   liveHarness.finishGate = null;
+  liveHarness.onStart = null;
+  liveHarness.startCalls = [];
 }
 
 function openLiveFinishGate() {
@@ -6556,6 +6564,97 @@ describe('HeraAi App', () => {
     await act(async () => { staleCallbacks.onInterim('sızıntı taslak'); });
     expect(first.textarea.value).not.toMatch(/sızıntı/);
     resetLiveHarness();
+  });
+
+  it('falls back to the secondary live model across Gemini keys before batch mode', async () => {
+    resetLiveHarness();
+    liveHarness.forceLive = true;
+    await seedVaultKeys('gemini', [
+      { id: 'k1', key: 'key-one', isPrimary: true },
+      { id: 'k2', key: 'key-two' },
+    ]);
+    const tracks = [{ stop: vi.fn() }];
+    global.MediaRecorder = global.MediaRecorder || class LiveTestMediaRecorder {};
+    Object.defineProperty(navigator, 'permissions', {
+      configurable: true,
+      value: { query: vi.fn().mockResolvedValue({ state: 'granted' }) },
+    });
+    Object.defineProperty(navigator, 'mediaDevices', {
+      configurable: true,
+      value: { getUserMedia: vi.fn().mockResolvedValue({ getTracks: () => tracks }) },
+    });
+    liveHarness.onStart = ({ apiKey, model }) => {
+      if (model === 'gemini-transcribe-live-1' && apiKey === 'key-one') {
+        const err = new Error('API_KEY_INVALID');
+        err.status = 401;
+        throw err;
+      }
+      if (model === 'gemini-transcribe-live-1' && apiKey === 'key-two') {
+        throw new Error('RESOURCE_EXHAUSTED: quota exceeded');
+      }
+      return { sampleRate: 16000, model };
+    };
+
+    try {
+      render(<App />);
+      await waitFor(() => expect(document.querySelector('textarea')).toBeInTheDocument());
+      fireEvent.click(screen.getByRole('button', { name: /Voice Input|Sesli Giriş/i }));
+      await waitFor(() => expect(screen.getByRole('button', { name: /Stop Recording|Kaydı Durdur/i })).toBeInTheDocument());
+
+      expect(liveHarness.startCalls.map(({ apiKey, model }) => [model, apiKey])).toEqual([
+        ['gemini-transcribe-live-1', 'key-one'],
+        ['gemini-transcribe-live-1', 'key-two'],
+        ['gemini-3.5-transcribe-live', 'key-two'],
+      ]);
+      expect(voiceApi.transcribeAudio).not.toHaveBeenCalled();
+    } finally {
+      resetLiveHarness();
+    }
+  });
+
+  it('falls back to batch transcription when both live models fail on all keys', async () => {
+    resetLiveHarness();
+    liveHarness.forceLive = true;
+    await seedVaultKeys('gemini', [{ id: 'k1', key: 'key-one', isPrimary: true }]);
+    const tracks = [{ stop: vi.fn() }];
+    Object.defineProperty(navigator, 'permissions', {
+      configurable: true,
+      value: { query: vi.fn().mockResolvedValue({ state: 'granted' }) },
+    });
+    Object.defineProperty(navigator, 'mediaDevices', {
+      configurable: true,
+      value: { getUserMedia: vi.fn().mockResolvedValue({ getTracks: () => tracks }) },
+    });
+    global.MediaRecorder = class FallbackMediaRecorder {
+      static isTypeSupported = vi.fn().mockReturnValue(true);
+      constructor() {
+        this.state = 'inactive';
+        this.mimeType = 'audio/webm;codecs=opus';
+      }
+      start() { this.state = 'recording'; }
+      stop() {
+        this.state = 'inactive';
+        this.ondataavailable?.({ data: new Blob(['voice'], { type: this.mimeType }) });
+        this.onstop?.();
+      }
+    };
+    liveHarness.onStart = () => { throw new Error('service unavailable 503'); };
+
+    try {
+      render(<App />);
+      await waitFor(() => expect(document.querySelector('textarea')).toBeInTheDocument());
+      fireEvent.click(screen.getByRole('button', { name: /Voice Input|Sesli Giriş/i }));
+      await waitFor(() => expect(screen.getByRole('button', { name: /Stop Recording|Kaydı Durdur/i })).toBeInTheDocument());
+
+      expect(liveHarness.startCalls.map(({ apiKey, model }) => [model, apiKey])).toEqual([
+        ['gemini-transcribe-live-1', 'key-one'],
+        ['gemini-3.5-transcribe-live', 'key-one'],
+      ]);
+      fireEvent.click(screen.getByRole('button', { name: /Stop Recording|Kaydı Durdur/i }));
+      await waitFor(() => expect(voiceApi.transcribeAudio).toHaveBeenCalledTimes(1));
+    } finally {
+      resetLiveHarness();
+    }
   });
 
   it('recovers to idle when stopping dictation with no active recorder', async () => {

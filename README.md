@@ -158,7 +158,7 @@ Then load the built folder as an unpacked extension:
 2. `Load unpacked` → pick `dist/`.
 3. Open the side panel from the toolbar.
 
-Tests (62 files, 1,128 tests):
+Tests (62 files, 1,133 tests):
 
 ```powershell
 npm run test:run      # watch mode: npm test
