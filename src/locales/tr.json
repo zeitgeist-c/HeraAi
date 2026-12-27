@@ -488,7 +488,9 @@
       "ocr_tooltip": "Ekli görselden metin çıkar",
       "translate_tooltip": "Seçili metni veya görseli çevir",
       "summarize_tooltip": "İçeriği özetle",
-      "explain_tooltip": "İçeriği açıkla"
+      "explain_tooltip": "İçeriği açıkla",
+      "web_search_tooltip": "Web aramasını aç",
+      "web_search_active_tooltip": "Web araması açık (kapatmak için tıklayın)"
     },
     "auto_clean": {
       "summary_off": "Otomatik temizleme: Kapalı",

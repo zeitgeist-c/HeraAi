@@ -66,7 +66,7 @@ The main surface, sized for a side panel.
 
 - **Header** — session title, rename, search inside the chat, export as Markdown, copy the whole chat, open in a full page, new chat, and the *more* menu.
 - **Welcome state** — `Hello, how can I help?` with four starter cards: **Translate**, **Summarize**, **Select from screen** (crop a region and ask about it), and **Attach a file** (image, PDF, document or text). Web research is no longer a welcome card.
-- **Composer** — the message box, plus tools for attach, voice input, screen-region capture, OCR from an attached image, translate the selection, and the send button.
+- **Composer** — the message box, plus tools for attach, voice input, screen-region capture, OCR from an attached image, translate the selection, a web search toggle (on by default), and the send button.
 - **Footer** — the active model pill (`Gemini 3.5 Flash Lite` with a `GEMINI` tag), a context counter against the 250,000 token budget, and the standing note that AI can be wrong and important facts should be checked.
 
 The panel is deliberately narrow: one column, one composer, no sidebars competing for space.
@@ -101,7 +101,7 @@ The *more* menu, opened from the header:
 
 ![Model picker](./docs/screenshots/03-model-picker.png)
 
-The pill at the bottom opens the picker. Models are grouped by provider — `GEMINI` first, then `OPENROUTER` — and each entry shows the model name and whether it accepts images (the camera icon).
+The pill at the bottom opens the picker. All models appear in a flat list with a provider colour dot and a camera icon if they accept images.
 
 Choosing a model changes the active provider for the next message. Gemini offers 3.5 Flash Lite, 3.6 Flash, 4 Hydrogen and Helium — all accept images and PDF pages. OpenRouter offers Nemotron 3.5 Lightning and Super VL for text. Only Super VL accepts images.
 
@@ -158,7 +158,7 @@ Then load the built folder as an unpacked extension:
 2. `Load unpacked` → pick `dist/`.
 3. Open the side panel from the toolbar.
 
-Tests (62 files, 1,133 tests):
+Tests (62 files, 1,136 tests):
 
 ```powershell
 npm run test:run      # watch mode: npm test

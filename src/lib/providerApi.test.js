@@ -410,4 +410,80 @@ describe('OpenRouter request guards', () => {
     expect(events.at(-1)).toEqual({ event: 'error', data: { code: 'api_key_invalid' } })
     expect(global.fetch).toHaveBeenCalledTimes(1)
   })
+
+  it('normalizes dated and base OpenRouter model slugs to the requested catalog id', async () => {
+    global.fetch.mockResolvedValueOnce(streamResponse([
+      'data: {"model":"nvidia/nemotron-3.5-super-vl-20261015:free","choices":[{"delta":{"content":"hi"}}]}\n\n',
+      'data: [DONE]\n\n',
+    ]))
+    const eventsDated = await collect(streamRemoteProvider('openrouter', messages, {}, keys, undefined, null, 'nvidia/nemotron-3.5-super-vl:free'))
+    expect(eventsDated[0]).toEqual({
+      event: 'model_resolved',
+      data: {
+        provider: 'openrouter',
+        requestedModel: 'nvidia/nemotron-3.5-super-vl:free',
+        resolvedModel: 'nvidia/nemotron-3.5-super-vl:free',
+      },
+    })
+
+    global.fetch.mockResolvedValueOnce(streamResponse([
+      'data: {"model":"nvidia/nemotron-3.5-super-vl","choices":[{"delta":{"content":"hi"}}]}\n\n',
+      'data: [DONE]\n\n',
+    ]))
+    const eventsBase = await collect(streamRemoteProvider('openrouter', messages, {}, keys, undefined, null, 'nvidia/nemotron-3.5-super-vl:free'))
+    expect(eventsBase[0]).toEqual({
+      event: 'model_resolved',
+      data: {
+        provider: 'openrouter',
+        requestedModel: 'nvidia/nemotron-3.5-super-vl:free',
+        resolvedModel: 'nvidia/nemotron-3.5-super-vl:free',
+      },
+    })
+  })
+
+  it('retries the next OpenRouter key when the first key gets HTTP 404 model_unavailable', async () => {
+    global.fetch
+      .mockResolvedValueOnce(jsonResponse({ error: { message: 'No endpoints found matching your data policy', code: 404 } }, 404))
+      .mockResolvedValueOnce(streamResponse([
+        'data: {"model":"nvidia/nemotron-3.5-lightning:free","choices":[{"delta":{"content":"recovered"}}]}\n\n',
+        'data: [DONE]\n\n',
+      ]))
+    const pool = [
+      { id: 'k1', key: 'secret-1', isPrimary: true },
+      { id: 'k2', key: 'secret-2', isPrimary: false },
+    ]
+    const events = await collect(streamRemoteProvider('openrouter', messages, {}, pool, undefined, null, 'nvidia/nemotron-3.5-lightning:free'))
+    expect(global.fetch.mock.calls.map(([, options]) => [JSON.parse(options.body).model, options.headers.Authorization])).toEqual([
+      ['nvidia/nemotron-3.5-lightning:free', 'Bearer secret-1'],
+      ['nvidia/nemotron-3.5-lightning:free', 'Bearer secret-2'],
+    ])
+    expect(events).toContainEqual({ event: 'chunk', data: { text: 'recovered' } })
+  })
+
+  it('preserves error.metadata.raw context in logged error messages without breaking error codes', async () => {
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    global.fetch.mockResolvedValue(jsonResponse({
+      error: {
+        message: 'Provider returned error',
+        code: 404,
+        metadata: { provider_name: 'Nvidia', raw: 'endpoint unavailable' },
+      },
+    }, 404))
+    const events = await collect(streamRemoteProvider('openrouter', messages, {}, keys, undefined, null, 'nvidia/nemotron-3.5-super-vl:free'))
+    expect(events.at(-1)).toEqual({ event: 'error', data: { code: 'model_unavailable' } })
+    expect(warnSpy).toHaveBeenCalledWith(
+      'OpenRouter request failed',
+      expect.objectContaining({
+        code: 'model_unavailable',
+        status: 404,
+        message: expect.stringContaining('endpoint unavailable'),
+      }),
+    )
+    expect(warnSpy).toHaveBeenCalledWith(
+      'OpenRouter request failed',
+      expect.objectContaining({
+        message: expect.stringContaining('provider=Nvidia'),
+      }),
+    )
+  })
 })

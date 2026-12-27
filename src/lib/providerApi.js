@@ -61,11 +61,32 @@ function keyStatusForCode(code) {
   return null
 }
 
+function normalizeOpenRouterModelId(id) {
+  return String(id || '')
+    .trim()
+    .toLowerCase()
+    .replace(/:free$/, '')
+    .replace(/-\d{8}$/, '')
+}
+
+function isSameOpenRouterModel(requested, resolved) {
+  const left = normalizeOpenRouterModelId(requested)
+  const right = normalizeOpenRouterModelId(resolved)
+  return Boolean(left && right && left === right)
+}
+
 async function errorFromResponse(response) {
   let message = ''
   try {
     const body = await response.json()
-    message = body?.error?.message || body?.error || body?.message || ''
+    const baseMessage = body?.error?.message || body?.error || body?.message || ''
+    const metadata = body?.error?.metadata
+    const rawDetail = typeof metadata?.raw === 'string' ? metadata.raw.trim() : ''
+    const providerName = typeof metadata?.provider_name === 'string' ? metadata.provider_name.trim() : ''
+    const extra = [providerName && `provider=${providerName}`, rawDetail && `raw=${rawDetail}`].filter(Boolean).join(', ')
+    message = [typeof baseMessage === 'string' ? baseMessage.trim() : String(baseMessage || ''), extra]
+      .filter(Boolean)
+      .join(' | ')
   } catch (_error) {
     try {
       message = await response.text()
@@ -204,15 +225,18 @@ function parseSseEvent(rawEvent) {
 }
 
 async function* streamOpenRouterRequest(messages, options, key, signal, fallbackImage, modelId) {
+  const requestModel = modelId || OPENROUTER_MODEL
   const request = await fetchWithTimeout(`${OPENROUTER_BASE_URL}/chat/completions`, {
     method: 'POST',
     headers: {
       Authorization: `Bearer ${key}`,
       'Content-Type': 'application/json',
+      'HTTP-Referer': 'https://heraai.app',
+      'X-Title': 'HeraAi',
       'X-OpenRouter-Title': 'HeraAi',
     },
     body: JSON.stringify({
-      model: modelId || OPENROUTER_MODEL,
+      model: requestModel,
       messages: toOpenRouterMessages(messages, options.systemInstruction, fallbackImage),
       stream: true,
     }),
@@ -237,9 +261,14 @@ async function* streamOpenRouterRequest(messages, options, key, signal, fallback
         const message = data.error?.message || String(data.error)
         throw createProviderError(providerErrorCode(Number(data.error?.code || 0), message), message)
       }
-      if (data.model && data.model !== resolvedModel) {
-        resolvedModel = data.model
-        yield { event: 'model_resolved', data: { provider: 'openrouter', requestedModel: modelId || OPENROUTER_MODEL, resolvedModel } }
+      if (data.model) {
+        const normalizedResolved = isSameOpenRouterModel(requestModel, data.model)
+          ? requestModel
+          : data.model
+        if (normalizedResolved !== resolvedModel) {
+          resolvedModel = normalizedResolved
+          yield { event: 'model_resolved', data: { provider: 'openrouter', requestedModel: requestModel, resolvedModel } }
+        }
       }
       const choice = data.choices?.[0]
       if (choice?.finish_reason === 'error') throw createProviderError('generation_failed', 'OpenRouter stream failed')
@@ -330,11 +359,18 @@ export async function* streamRemoteProvider(provider, messages, options = {}, ke
     } catch (error) {
       if (signal?.aborted || error?.name === 'AbortError') throw createAbortError()
       lastError = error?.code ? error : createProviderError('network_error', error?.message || 'Network error')
+      console.warn('OpenRouter request failed', {
+        model: attemptModel,
+        code: lastError.code,
+        status: lastError.status || 0,
+        message: lastError.message || '',
+      })
       const status = keyStatusForCode(lastError.code)
       if (status) yield { event: 'key_status', data: { provider, keyId: entry.id, status } }
       const retryableKeyFailure = [
         'api_key_invalid',
         'permission_denied',
+        'model_unavailable',
         'rate_limited',
         'quota_exceeded',
         'network_error',
@@ -363,6 +399,8 @@ export async function testOpenRouterKey(key) {
       method: 'GET',
       headers: {
         Authorization: `Bearer ${String(key || '').trim()}`,
+        'HTTP-Referer': 'https://heraai.app',
+        'X-Title': 'HeraAi',
         'X-OpenRouter-Title': 'HeraAi',
       },
     }, undefined, { readJson: true })

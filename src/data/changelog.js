@@ -5,6 +5,22 @@ import { LATEST_VERSION as versionFromManifest } from './version.js';
 
 export const CHANGELOG = Object.freeze([
 {
+  version: '1.13.2',
+  date: '2026-12-27',
+  changes: {
+    tr: [
+      'Web araması varsayılan olarak açık hâle getirildi ve mesaj kutusunun araç çubuğuna açma/kapatma düğmesi eklendi; otomatik arama kapısı kaldırıldı ve seçim kalıcı olarak saklanır (13 dilde ipuçları)',
+      'Model seçici daraltılabilir sağlayıcı grupları olmadan düz listeye dönüştürüldü; tüm modeller doğrudan görünür',
+      'OpenRouter isteklerinde tarihli/temel model kimlikleri eşleştirilir, 404 model_unavailable hatalarında sonraki anahtar denenir, hata meta verileri günlüğe yazılır ve standart yönlendirici başlıkları eklenir; Tavily boş döndüğünde uyarı günlüğe yazılır',
+    ],
+    en: [
+      'Web search is now enabled by default with a toolbar toggle in the composer; the automatic search gate was removed and the preference persists across sessions (tooltips in 13 languages)',
+      'The model picker now shows all models in a flat list without collapsible provider groups',
+      'OpenRouter requests normalize dated and base model slugs, retry the next key on HTTP 404 model_unavailable, log error metadata, and send standard referer/title headers; Tavily logs a warning when returning no results',
+    ],
+  },
+},
+{
   version: '1.13.1',
   date: '2026-12-25',
   changes: {

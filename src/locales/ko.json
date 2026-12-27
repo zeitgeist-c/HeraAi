@@ -488,7 +488,9 @@
       "ocr_tooltip": "이미지에서 텍스트 추출",
       "translate_tooltip": "선택한 텍스트 또는 이미지 번역",
       "summarize_tooltip": "내용 요약",
-      "explain_tooltip": "내용 설명"
+      "explain_tooltip": "내용 설명",
+      "web_search_tooltip": "웹 검색 켜기",
+      "web_search_active_tooltip": "웹 검색 켜짐 (끄려면 클릭)"
     },
     "auto_clean": {
       "summary_off": "자동 정리: 꺼짐",

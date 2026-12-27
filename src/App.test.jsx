@@ -481,7 +481,7 @@ describe('HeraAi App', () => {
       configurable: true,
       get: () => documentVisibility,
     });
-    currentStorage = { theme: 'light' };
+    currentStorage = { theme: 'light', webSearchEnabled: false };
 
     global.chrome.storage.local.get.mockImplementation((keys, callback) => {
       if (typeof callback === 'function') callback(currentStorage);
@@ -665,6 +665,7 @@ describe('HeraAi App', () => {
   it('saves an edited system instruction and forwards it with the next generation', async () => {
     currentStorage = {
       theme: 'light',
+      webSearchEnabled: false,
       systemInstruction: DEFAULT_SYSTEM_INSTRUCTION,
       systemInstructionDefaultVersion: SYSTEM_INSTRUCTION_DEFAULT_VERSION,
     };
@@ -1631,6 +1632,7 @@ describe('HeraAi App', () => {
   it('keeps new message ids distinct after reopening a persisted session', async () => {
     currentStorage = {
       theme: 'light',
+      webSearchEnabled: false,
       startupBehavior: 'resume',
       activeSessionId: 'persisted-session',
       sessions: [{
@@ -2486,6 +2488,7 @@ describe('HeraAi App', () => {
 
   it('should render web research sources as clickable source cards', async () => {
     currentStorage.showSources = true;
+    currentStorage.webSearchEnabled = true;
     api.streamResearch.mockImplementationOnce(() => mockStream([
       { event: 'chunk', data: { text: 'Answer with sources' } },
       {
@@ -2512,6 +2515,7 @@ describe('HeraAi App', () => {
   });
 
   it('keeps source data hidden by default and shows existing source cards after saving the setting', async () => {
+    currentStorage.webSearchEnabled = true;
     api.streamResearch.mockImplementationOnce(() => mockStream([
       { event: 'chunk', data: { text: 'Answer with citation [1]' } },
       {
@@ -2560,6 +2564,7 @@ describe('HeraAi App', () => {
     fireEvent.click(getSendButton());
     expect(await screen.findByText('Earlier answer')).toBeInTheDocument();
 
+    fireEvent.click(screen.getByTestId('web-search-toggle'));
     fireEvent.change(input, { target: { value: 'Bugün borsa ne durumda?' } });
     fireEvent.click(getSendButton());
     expect(await screen.findByText('Research follow-up')).toBeInTheDocument();
@@ -2572,39 +2577,67 @@ describe('HeraAi App', () => {
     ]);
   });
 
-  it('asks the search gate when the heuristic stays silent and researches on yes', async () => {
-    await seedVaultKeys('gemini', [{ id: 'g1', key: 'secret', isPrimary: true }]);
-    api.classifyNeedsWebSearch.mockResolvedValueOnce({ needsSearch: true });
-    api.streamResearch.mockImplementationOnce(() => mockStream([{ event: 'chunk', data: { text: 'Gate research answer' } }]));
+  it('defaults web search toggle to on and routes plain prompts to streamResearch', async () => {
+    delete currentStorage.webSearchEnabled;
+    api.streamResearch.mockImplementationOnce(() => mockStream([{ event: 'chunk', data: { text: 'Always-on web answer' } }]));
 
     render(<App />);
     await waitFor(() => expect(document.querySelector('textarea')).toBeInTheDocument());
+
+    const webToggle = screen.getByTestId('web-search-toggle');
+    expect(webToggle).toHaveAttribute('aria-pressed', 'true');
 
     const input = document.querySelector('textarea');
     fireEvent.change(input, { target: { value: 'Kediler neden mırlar?' } });
     fireEvent.click(getSendButton());
-    expect(await screen.findByText('Gate research answer')).toBeInTheDocument();
+    expect(await screen.findByText('Always-on web answer')).toBeInTheDocument();
 
-    expect(api.classifyNeedsWebSearch).toHaveBeenCalledWith({
-      text: 'Kediler neden mırlar?',
-      geminiKeys: expect.any(Array),
-    });
     expect(api.streamResearch).toHaveBeenCalledTimes(1);
+    expect(api.streamChat).not.toHaveBeenCalled();
   });
 
-  it('stays in chat when the search gate answers no', async () => {
-    await seedVaultKeys('gemini', [{ id: 'g1', key: 'secret', isPrimary: true }]);
-    api.classifyNeedsWebSearch.mockResolvedValueOnce({ needsSearch: false });
+  it('routes prompts with an image attachment through web research when web search is enabled', async () => {
+    delete currentStorage.webSearchEnabled;
+    api.streamResearch.mockImplementationOnce(() => mockStream([{ event: 'chunk', data: { text: 'Image + web answer' } }]));
+
+    render(<App />);
+    await waitFor(() => expect(document.querySelector('input[type="file"][accept*="image"]')).toBeInTheDocument());
+
+    const input = document.querySelector('textarea');
+    const composer = input.closest('.hera-surface');
+    const fileInput = document.querySelector('input[type="file"][accept*="image"]');
+    const file = new File([validImageBytes('image/png', 'rate')], 'rate.png', { type: 'image/png' });
+    fireEvent.change(fileInput, { target: { files: [file] } });
+    await waitFor(() => expect(within(composer).getByTitle('rate.png')).toBeInTheDocument());
+
+    fireEvent.change(input, { target: { value: 'Bu miktar kaç TL?' } });
+    fireEvent.click(getSendButton());
+    expect(await screen.findByText('Image + web answer')).toBeInTheDocument();
+
+    expect(api.streamResearch).toHaveBeenCalledTimes(1);
+    expect(api.streamVision).not.toHaveBeenCalled();
+    expect(api.streamResearch.mock.calls[0][0].at(-1).attachments).toEqual([
+      expect.objectContaining({ name: 'rate.png', mimeType: 'image/png' }),
+    ]);
+  });
+
+  it('turns web search off when the toggle is clicked and persists the choice', async () => {
+    delete currentStorage.webSearchEnabled;
 
     render(<App />);
     await waitFor(() => expect(document.querySelector('textarea')).toBeInTheDocument());
+
+    const webToggle = screen.getByTestId('web-search-toggle');
+    expect(webToggle).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(webToggle);
+    expect(webToggle).toHaveAttribute('aria-pressed', 'false');
+    await waitFor(() => expect(currentStorage.webSearchEnabled).toBe(false));
 
     const input = document.querySelector('textarea');
     fireEvent.change(input, { target: { value: 'Kediler neden mırlar?' } });
     fireEvent.click(getSendButton());
     expect(await screen.findByText('Hello from AI')).toBeInTheDocument();
 
-    expect(api.classifyNeedsWebSearch).toHaveBeenCalledTimes(1);
     expect(api.streamResearch).not.toHaveBeenCalled();
     expect(api.streamChat).toHaveBeenCalledTimes(1);
   });
@@ -2628,6 +2661,7 @@ describe('HeraAi App', () => {
     });
     expect(screen.getAllByText('https://example.com/article').length).toBeGreaterThanOrEqual(2);
 
+    fireEvent.click(screen.getByTestId('web-search-toggle'));
     fireEvent.change(input, { target: { value: 'Bugün piyasa nasıl?' } });
     fireEvent.click(getSendButton());
     expect(await screen.findByText('Independent follow-up')).toBeInTheDocument();
@@ -2677,7 +2711,8 @@ describe('HeraAi App', () => {
     });
   });
 
-  it('routes time-sensitive questions to automatic search without the research toggle', async () => {
+  it('routes time-sensitive questions to web research when web search is enabled', async () => {
+    currentStorage.webSearchEnabled = true;
     api.streamResearch.mockImplementationOnce(() => mockStream([
       { event: 'chunk', data: { text: 'Auto search answer' } },
     ]));
@@ -3688,7 +3723,6 @@ describe('HeraAi App', () => {
 
     fireEvent.click(modelSelect);
     const listbox = screen.getByRole('listbox');
-    fireEvent.click(screen.getByText('OpenRouter'));
     const optionValues = Array.from(listbox.querySelectorAll('[data-model-id]')).map(opt => opt.dataset.modelId);
     expect(optionValues).toEqual([
       'gemini-3.5-flash-lite',
@@ -3699,8 +3733,8 @@ describe('HeraAi App', () => {
       'nvidia/nemotron-3.5-super-vl:free',
       ]);
     expect(listbox.querySelector('[data-model-id="auto"]')).not.toBeInTheDocument();
-    expect(screen.getByText('Gemini')).toBeInTheDocument();
-    expect(screen.getByText('OpenRouter')).toBeInTheDocument();
+    expect(screen.queryByText('Gemini')).not.toBeInTheDocument();
+    expect(screen.queryByText('OpenRouter')).not.toBeInTheDocument();
     expect(screen.queryByText('Ollama')).not.toBeInTheDocument();
     expect(Array.from(listbox.querySelectorAll('[data-model-id]'))
       .filter(option => option.dataset.modelId === 'nvidia/nemotron-3.5-super-vl:free')
@@ -3725,14 +3759,13 @@ describe('HeraAi App', () => {
 
     fireEvent.click(document.querySelector('button[data-testid="model-selector"]'));
     const listbox = screen.getByRole('listbox');
-    fireEvent.click(screen.getByText('OpenRouter'));
     const rowText = id => listbox.querySelector(`[data-model-id="${id}"]`)?.textContent || '';
     expect(rowText('gemini-3.5-flash-lite')).toContain('📷');
     expect(rowText('nvidia/nemotron-3.5-lightning:free')).not.toContain('📷');
     expect(rowText('nvidia/nemotron-3.5-super-vl:free')).toContain('📷');
   });
 
-  it('collapses provider groups in the model selector independently', async () => {
+  it('shows all models immediately in a flat list without collapsible provider groups', async () => {
     render(<App />);
 
     await waitFor(() => expect(document.querySelector('textarea')).toBeInTheDocument());
@@ -3740,14 +3773,9 @@ describe('HeraAi App', () => {
     fireEvent.click(document.querySelector('button[data-testid="model-selector"]'));
     const listbox = screen.getByRole('listbox');
     expect(listbox.querySelector('[data-model-id="gemini-4-hydrogen"]')).toBeInTheDocument();
-    expect(listbox.querySelector('[data-model-id="nvidia/nemotron-3.5-lightning:free"]')).not.toBeInTheDocument();
-
-    fireEvent.click(screen.getByText('OpenRouter'));
     expect(listbox.querySelector('[data-model-id="nvidia/nemotron-3.5-lightning:free"]')).toBeInTheDocument();
-    expect(listbox.querySelector('[data-model-id="gemini-4-hydrogen"]')).toBeInTheDocument();
-
-    fireEvent.click(screen.getByText('OpenRouter'));
-    expect(listbox.querySelector('[data-model-id="nvidia/nemotron-3.5-lightning:free"]')).not.toBeInTheDocument();
+    expect(listbox.querySelector('[data-model-id="nvidia/nemotron-3.5-super-vl:free"]')).toBeInTheDocument();
+    expect(listbox.querySelector('[id^="model-group-"]')).not.toBeInTheDocument();
   });
 
   it('lists the added OpenRouter free models and selects one', async () => {
@@ -3756,7 +3784,6 @@ describe('HeraAi App', () => {
     await waitFor(() => expect(document.querySelector('textarea')).toBeInTheDocument());
 
     fireEvent.click(document.querySelector('button[data-testid="model-selector"]'));
-    fireEvent.click(screen.getByText('OpenRouter'));
     const listbox = screen.getByRole('listbox');
     expect(listbox.querySelector('[data-model-id="meta/muse-ember-1.1:free"]')).not.toBeInTheDocument();
     expect(listbox.querySelector('[data-model-id="nvidia/nemotron-3.5-super-vl:free"]')).toBeInTheDocument();
@@ -3776,7 +3803,6 @@ describe('HeraAi App', () => {
     await waitFor(() => expect(document.querySelector('textarea')).toBeInTheDocument());
 
     fireEvent.click(document.querySelector('button[data-testid="model-selector"]'));
-    fireEvent.click(screen.getByText('OpenRouter'));
     const listbox = screen.getByRole('listbox');
     const openRouterRows = Array.from(listbox.querySelectorAll('[data-model-id]'))
       .filter(row => row.dataset.modelId.includes('/'));
@@ -3790,22 +3816,6 @@ describe('HeraAi App', () => {
     await waitFor(() => expect(
       document.querySelector('button[data-testid="model-selector"]'),
     ).toHaveTextContent('Nemotron 3.5 Lightning'));
-  });
-
-  it('collapses the selected model group too', async () => {
-    render(<App />);
-
-    await waitFor(() => expect(document.querySelector('textarea')).toBeInTheDocument());
-
-    fireEvent.click(document.querySelector('button[data-testid="model-selector"]'));
-    const listbox = screen.getByRole('listbox');
-    expect(listbox.querySelector('[data-model-id="gemini-4-hydrogen"]')).toBeInTheDocument();
-
-    fireEvent.click(screen.getByText('Gemini'));
-    expect(listbox.querySelector('[data-model-id="gemini-4-hydrogen"]')).not.toBeInTheDocument();
-
-    fireEvent.click(screen.getByText('Gemini'));
-    expect(listbox.querySelector('[data-model-id="gemini-4-hydrogen"]')).toBeInTheDocument();
   });
 
   it('closes the model selector with a second toggle click', async () => {
@@ -3962,7 +3972,6 @@ describe('HeraAi App', () => {
     await waitFor(() => expect(document.querySelector('textarea')).toBeInTheDocument());
 
     fireEvent.click(document.querySelector('button[data-testid="model-selector"]'));
-    fireEvent.click(screen.getByText('OpenRouter'));
     fireEvent.click(document.querySelector(`[data-model-id="${modelId}"]`));
 
     await waitFor(() => expect(currentStorage).toMatchObject({
@@ -4001,6 +4010,7 @@ describe('HeraAi App', () => {
   it('retries the same question with a one-off model without changing the composer model', async () => {
     currentStorage = {
       theme: 'light',
+      webSearchEnabled: false,
       selectedModel: 'gemini-3.5-flash-lite',
       modelSelectionMode: 'manual',
     };
@@ -4746,6 +4756,7 @@ describe('HeraAi App', () => {
     await i18n.changeLanguage('en');
     currentStorage = {
       theme: 'light',
+      webSearchEnabled: false,
       startupBehavior: 'resume',
       activeSessionId: 'rename-session',
       sessions: [{
@@ -4813,7 +4824,7 @@ describe('HeraAi App', () => {
       { id: 'branch-later-question', role: 'user', content: 'Continue only in the original chat' },
     ];
     currentStorage = {
-      theme: 'light', startupBehavior: 'resume', activeSessionId: parentId,
+      theme: 'light', webSearchEnabled: false, startupBehavior: 'resume', activeSessionId: parentId,
       sessions: [{ id: parentId, title: 'Launch review', isTitleCustom: true, syncPolicy: 'local_only', messages: parentMessages }],
     };
 
@@ -4992,6 +5003,7 @@ describe('HeraAi App', () => {
     api.streamChat.mockImplementationOnce(() => controlled.stream);
     currentStorage = {
       theme: 'light',
+      webSearchEnabled: false,
       startupBehavior: 'resume',
       activeSessionId: 'running-unstarred',
       sessions: [
@@ -5103,6 +5115,7 @@ describe('HeraAi App', () => {
     api.streamChat.mockImplementationOnce(() => controlled.stream);
     currentStorage = {
       theme: 'light',
+      webSearchEnabled: false,
       startupBehavior: 'resume',
       activeSessionId: 'race-active',
       sessions: [
@@ -5218,6 +5231,7 @@ describe('HeraAi App', () => {
     api.streamChat.mockImplementationOnce(() => controlled.stream);
     currentStorage = {
       theme: 'light',
+      webSearchEnabled: false,
       startupBehavior: 'resume',
       activeSessionId: 'bulk-running',
       sessions: [
@@ -5288,6 +5302,7 @@ describe('HeraAi App', () => {
     api.streamChat.mockImplementationOnce(() => controlled.stream);
     currentStorage = {
       theme: 'light',
+      webSearchEnabled: false,
       startupBehavior: 'resume',
       activeSessionId: 'single-running',
       sessions: [
@@ -5674,6 +5689,7 @@ describe('HeraAi App', () => {
     api.streamChat.mockImplementationOnce(() => controlled.stream);
     currentStorage = {
       theme: 'light',
+      webSearchEnabled: false,
       startupBehavior: 'resume',
       activeSessionId: 'streaming-starred',
       sessions: [
@@ -6737,14 +6753,15 @@ describe('HeraAi App', () => {
   });
 
   it('records one prompt and one search tool usage for a web send', async () => {
+    currentStorage.webSearchEnabled = true;
     api.streamResearch.mockImplementationOnce(() => mockStream([
       { event: 'chunk', data: { text: 'Research answer' } },
     ]));
     render(<App />);
     await waitFor(() => expect(document.querySelector('textarea')).toBeInTheDocument());
 
-    const webButton = Array.from(document.querySelectorAll('button')).find(btn => btn.querySelector('svg.lucide-globe'));
-    expect(webButton).toBeUndefined();
+    const webButton = screen.getByTestId('web-search-toggle');
+    expect(webButton).toHaveAttribute('aria-pressed', 'true');
     fireEvent.change(document.querySelector('textarea'), { target: { value: 'Bugün borsa ne durumda?' } });
     fireEvent.click(getSendButton());
 

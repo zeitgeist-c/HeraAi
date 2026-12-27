@@ -488,7 +488,9 @@
       "ocr_tooltip": "Extraire le texte d'une image",
       "translate_tooltip": "Traduire le texte ou l'image sélectionné",
       "summarize_tooltip": "Résumer le contenu",
-      "explain_tooltip": "Expliquer le contenu"
+      "explain_tooltip": "Expliquer le contenu",
+      "web_search_tooltip": "Activer la recherche web",
+      "web_search_active_tooltip": "Recherche web activée (cliquer pour désactiver)"
     },
     "auto_clean": {
       "summary_off": "Nettoyage auto : Désactivé",

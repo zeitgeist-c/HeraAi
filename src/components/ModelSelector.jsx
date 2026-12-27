@@ -12,22 +12,10 @@ function ModelSelector({ selectedModel, selectedProvider: providerSelection, mod
   const normalizedModels = (models || []).map(model => typeof model === 'string'
     ? { modelId: model, provider: 'gemini', label: modelLabels[model] || model }
     : model)
-  const providerOrder = ['gemini', 'openrouter']
-  const groupedModels = providerOrder
-    .map(provider => ({
-      provider,
-      models: normalizedModels.filter(model => model.provider === provider),
-    }))
-    .filter(group => group.models.length > 0)
 
   const [open, setOpen] = useState(false)
   const selectedProvider = providerSelection || normalizedModels.find(model => model.modelId === selectedModel)?.provider
-  const [userCollapsed, setUserCollapsed] = useState(() => (
-    providerOrder.filter(provider => provider !== selectedProvider)
-  ))
   const rootRef = useRef(null)
-
-  const isCollapsed = (provider) => userCollapsed.includes(provider)
 
   useEffect(() => {
     if (!open) return undefined
@@ -43,17 +31,11 @@ function ModelSelector({ selectedModel, selectedProvider: providerSelection, mod
       document.removeEventListener('pointerdown', handlePointerDown)
       document.removeEventListener('keydown', handleKeyDown)
     }
-  }, [open ])
+  }, [open])
 
   const selected = normalizedModels.find(model => model.modelId === selectedModel && model.provider === selectedProvider)
   const selectedLabel = selected?.label || modelLabels[selectedModel] || selectedModel
   const selectedDot = PROVIDER_DOT[selectedProvider] || 'bg-muted-foreground'
-
-  const toggleProvider = (provider) => {
-    setUserCollapsed(current => current.includes(provider)
-      ? current.filter(item => item !== provider)
-      : [...current, provider])
-  }
 
   const chooseModel = (modelId, provider) => {
     setOpen(false)
@@ -82,57 +64,32 @@ function ModelSelector({ selectedModel, selectedProvider: providerSelection, mod
         <div
           role="listbox"
           aria-label={t('chat.tooltips.model_selector')}
-          className="absolute bottom-full left-0 z-50 mb-1.5 max-h-56 w-48 overflow-y-auto rounded-xl border border-border bg-popover p-1 text-popover-foreground shadow-xl shadow-black/10"
+          className="absolute bottom-full left-0 z-50 mb-1.5 max-h-72 w-48 overflow-y-auto rounded-xl border border-border bg-popover p-1 text-popover-foreground shadow-xl shadow-black/10"
         >
-          {groupedModels.map(group => {
-            const collapsed = isCollapsed(group.provider)
-            const headingId = `model-group-${group.provider}`
+          {normalizedModels.map(model => {
+            const isSelected = model.modelId === selectedModel && model.provider === selectedProvider
+            const dot = PROVIDER_DOT[model.provider] || 'bg-muted-foreground'
             return (
-              <div key={group.provider}>
-                <button
-                  type="button"
-                  id={headingId}
-                  aria-expanded={!collapsed}
-                  aria-controls={`${headingId}-models`}
-                  onClick={() => toggleProvider(group.provider)}
-                  className="flex w-full items-center justify-between gap-1.5 rounded-lg px-1.5 py-1 text-left transition-colors hover:bg-secondary/60"
-                >
-                  <span className="truncate rounded-full border border-border/70 bg-secondary px-2 py-px text-[10px] font-extrabold uppercase tracking-wide text-muted-foreground">
-                    {t(`chat.model_providers.${group.provider}`)}
+              <button
+                key={model.key || model.modelId}
+                type="button"
+                role="option"
+                aria-selected={isSelected}
+                data-model-id={model.modelId}
+                onClick={() => chooseModel(model.modelId, model.provider)}
+                className={`flex min-h-8 w-full items-center justify-between gap-1.5 rounded-lg px-2 py-1.5 text-left text-xs transition-colors hover:bg-secondary/60 ${isSelected ? 'font-semibold text-primary' : 'text-foreground'}`}
+              >
+                <span className="flex min-w-0 flex-1 items-center gap-1.5">
+                  <span aria-hidden="true" className={`h-2 w-2 shrink-0 rounded-full ${dot}`} />
+                  <span className="min-w-0 flex-1 truncate">
+                    {model.label || modelLabels[model.modelId] || model.modelId}
                   </span>
-                  <ChevronDown className={`h-3.5 w-3.5 shrink-0 text-muted-foreground transition-transform ${collapsed ? '-rotate-90' : ''}`} />
-                </button>
-                {!collapsed && (
-                  <div id={`${headingId}-models`} role="group" aria-labelledby={headingId} className="pb-0.5">
-                    {group.models.map(model => {
-                      const isSelected = model.modelId === selectedModel && model.provider === selectedProvider
-                      const dot = PROVIDER_DOT[model.provider] || 'bg-muted-foreground'
-                      return (
-                        <button
-                          key={model.key || model.modelId}
-                          type="button"
-                          role="option"
-                          aria-selected={isSelected}
-                          data-model-id={model.modelId}
-                          onClick={() => chooseModel(model.modelId, model.provider)}
-                          className={`flex min-h-8 w-full items-center justify-between gap-1.5 rounded-lg px-2 py-1.5 text-left text-xs transition-colors hover:bg-secondary/60 ${isSelected ? 'font-semibold text-primary' : 'text-foreground'}`}
-                        >
-                          <span className="flex min-w-0 flex-1 items-center gap-1.5">
-                            <span aria-hidden="true" className={`h-2 w-2 shrink-0 rounded-full ${dot}`} />
-                            <span className="min-w-0 flex-1 truncate">
-                              {model.label || modelLabels[model.modelId] || model.modelId}
-                            </span>
-                            {model.capabilities?.supportsImage === true && (
-                              <span aria-hidden="true" className="shrink-0 text-[10px] leading-none">📷</span>
-                            )}
-                          </span>
-                          {isSelected && <Check className="h-4 w-4 shrink-0" />}
-                        </button>
-                      )
-                    })}
-                  </div>
-                )}
-              </div>
+                  {model.capabilities?.supportsImage === true && (
+                    <span aria-hidden="true" className="shrink-0 text-[10px] leading-none">📷</span>
+                  )}
+                </span>
+                {isSelected && <Check className="h-4 w-4 shrink-0" />}
+              </button>
             )
           })}
         </div>

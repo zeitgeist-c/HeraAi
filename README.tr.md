@@ -60,7 +60,7 @@ Ana yüzey, yan panel boyutuna göre.
 
 - **Başlık** — oturum adı, yeniden adlandırma, sohbet içinde arama, Markdown olarak dışa aktarma, bütün sohbeti kopyalama, tam sayfada açma, yeni sohbet ve *daha fazla* menüsü.
 - **Karşılama** — `Merhaba, nasıl yardımcı olabilirim?` ve dört başlangıç kartı: **Çevir**, **Özetle**, **Ekrandan seç** (alan kırp ve sor), **Dosya ekle** (görsel, PDF, belge veya metin). Web araştırması artık karşılama kartı değil.
-- **Yazı alanı** — mesaj kutusu ve ekleme, sesli giriş, ekrandan alan seçme, ekli görselden OCR, seçileni çevirme ve gönderme araçları.
+- **Yazı alanı** — mesaj kutusu ve ekleme, sesli giriş, ekrandan alan seçme, ekli görselden OCR, seçileni çevirme, web araması aç/kapa düğmesi (varsayılan açık) ve gönderme araçları.
 - **Alt çubuk** — etkin model rozeti (`Gemini 3.5 Flash Lite`, `GEMINI` etiketiyle), 250.000 token bütçesine karşı bağlam sayacı ve yapay zekânın hata yapabileceği, önemli bilgilerin kontrol edilmesi gerektiği notu.
 
 Panel bilerek dar: tek sütun, tek yazı alanı, yer için yarışan yan çubuk yok.
@@ -95,7 +95,7 @@ Başlıktan açılan *daha fazla* menüsü:
 
 ![Model seçici (İngilizce arayüz)](./docs/screenshots/03-model-picker.png)
 
-Alttaki rozet seçiciyi açar. Modeller sağlayıcıya göre gruplanır — önce `GEMINI`, sonra `OPENROUTER` — ve her giriş model adını ve görsel kabul edip etmediğini (kamera simgesi) gösterir.
+Alttaki rozet seçiciyi açar. Tüm modeller sağlayıcı renk noktası ve görsel kabul edip etmediğini gösteren kamera simgesiyle düz bir listede görünür.
 
 Model seçmek sonraki mesaj için etkin sağlayıcıyı değiştirir. Gemini 3.5 Flash Lite, 3.6 Flash, 4 Hydrogen ve Helium modellerini sunar — hepsi görsel ve PDF sayfası kabul eder. OpenRouter metin için Nemotron 3.5 Lightning ve Super VL modellerini sunar. Görselleri yalnız Super VL kabul eder.
 

@@ -1213,6 +1213,10 @@ export async function* streamResearch(
     // Tavily is missing or unreachable: research is skipped silently
     // and the question is
     // answered without research (no error is shown to the user).
+    const reason = entries.length === 0
+      ? (queryResult.query ? 'no_tavily_keys' : 'empty_query')
+      : (searchResult?.error?.message || 'empty_results')
+    console.warn(`Tavily search returned no results; continuing without web context (reason=${reason})`)
     yield* streamChat(conversationMessages, options, providerKeys, signal, model, provider)
     return
   }

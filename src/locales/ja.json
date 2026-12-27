@@ -488,7 +488,9 @@
       "ocr_tooltip": "画像からテキストを抽出",
       "translate_tooltip": "選択したテキストまたは画像を翻訳",
       "summarize_tooltip": "内容を要約",
-      "explain_tooltip": "内容を解説"
+      "explain_tooltip": "内容を解説",
+      "web_search_tooltip": "ウェブ検索を有効にする",
+      "web_search_active_tooltip": "ウェブ検索オン（クリックして無効化）"
     },
     "auto_clean": {
       "summary_off": "自動削除: オフ",

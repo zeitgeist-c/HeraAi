@@ -488,7 +488,9 @@
       "ocr_tooltip": "Tekst uit afbeelding halen",
       "translate_tooltip": "Geselecteerde tekst of afbeelding vertalen",
       "summarize_tooltip": "De inhoud samenvatten",
-      "explain_tooltip": "De inhoud uitleggen"
+      "explain_tooltip": "De inhoud uitleggen",
+      "web_search_tooltip": "Webzoeken inschakelen",
+      "web_search_active_tooltip": "Webzoeken aan (klik om uit te schakelen)"
     },
     "auto_clean": {
       "summary_off": "Auto-opschonen: Uit",

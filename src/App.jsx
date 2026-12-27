@@ -48,7 +48,6 @@ import {
   isUrlOnlyText,
   listPublicUrls,
   MAX_PUBLIC_URLS,
-  needsWebSearch,
   normalizePublicUrl,
   removePublicUrlFromText,
 } from './lib/urlContext'
@@ -84,7 +83,6 @@ import {
 } from './lib/modelMigration'
 import { createAutoSyncScheduler, touchesSyncedKeys } from './lib/autoSyncScheduler'
 import { WHEEL_TARGET_INNER, resolveWheelTarget } from './lib/composerWheel'
-import { classifyNeedsWebSearch } from './lib/api'
 
 function appendToInputValue(current, text) {
   const safeCurrent = typeof current === 'string' ? current : ''
@@ -94,26 +92,7 @@ function appendToInputValue(current, text) {
   return `${safeCurrent}${separator}${safeText}`
 }
 
-// Search gate: when the heuristic stays silent, Gemini is asked. Runs
-// independently of the answer provider; returns null when undecided and
-// the send falls back to the heuristic. 8 s ceiling, never delays the
-// send.
-const SEARCH_GATE_TIMEOUT_MS = 8_000
 const DEFAULT_REQUEST_CONTEXT = Object.freeze({ includeHistory: true, excludedAttachmentIds: [], excludedUrls: [] })
-
-async function resolveSearchGate(userText) {
-  try {
-    const resolution = await resolveKeysForRequest('gemini')
-    if (!resolution?.keys?.length) return null
-    const verdict = await Promise.race([
-      classifyNeedsWebSearch({ text: userText, geminiKeys: resolution.keys }),
-      new Promise(resolve => setTimeout(() => resolve({ needsSearch: null }), SEARCH_GATE_TIMEOUT_MS)),
-    ])
-    return verdict?.needsSearch ?? null
-  } catch {
-    return null
-  }
-}
 
 const SCROLL_BOTTOM_THRESHOLD_PX = 96
 const SCROLL_RESUME_THRESHOLD_PX = 2
@@ -525,6 +504,7 @@ function App() {
   const [chatSearchQuery, setChatSearchQuery] = useState('')
   const [chatSearchIndex, setChatSearchIndex] = useState(0)
   const [activeMode, setActiveMode] = useState(null)
+  const [webSearchEnabled, setWebSearchEnabled] = useState(true)
   const [pageCaptures, setPageCaptures] = useState([])
   const [requestContext, setRequestContext] = useState(DEFAULT_REQUEST_CONTEXT)
   const [quickCommands, setQuickCommands] = useState([])
@@ -2372,6 +2352,7 @@ function App() {
           'customPrimaryColor',
           'language',
           'showSources',
+          'webSearchEnabled',
           'autoCleanHistoryDays',
           'selectedText',
           'pendingPageUrl',
@@ -2427,6 +2408,7 @@ function App() {
       languageAppliedRef.current = true
       const translate = i18n.getFixedT(config.language)
       setAppConfig(config)
+      setWebSearchEnabled(result?.webSearchEnabled !== false)
       applyTheme(config.theme, config.customPrimaryColor)
       setModelCatalog(configureModelCatalog(result.modelPreferences))
       const resolvedSelection = resolveModelSelection(result.selectedProvider, result.selectedModel)
@@ -4043,31 +4025,15 @@ function App() {
 
     const supportedModes = new Set(['chat', 'vision', 'web'])
     const autoDetectedUrls = retryUserMessage ? [] : [...listPublicUrls(typedText), ...capturedUrls]
-    const autoWebSearch = !retryUserMessage
-      && draftAttachments.length === 0
-      && !canReusePreviousImage
-      && autoDetectedUrls.length === 0
-      && selectedCaptures.length === 0
-      && needsWebSearch(userText)
-    const automaticMode = (canReusePreviousWeb || autoDetectedUrls.length > 0 || autoWebSearch)
+    const explicitWebSearch = !retryUserMessage
+      && !actionOptions?.modeOverride
+      && webSearchEnabled
+    const automaticMode = (canReusePreviousWeb || autoDetectedUrls.length > 0 || explicitWebSearch)
       ? 'web'
       : (draftAttachments.length > 0 || canReusePreviousImage ? 'vision' : 'chat')
     let mode = supportedModes.has(actionOptions?.modeOverride)
       ? actionOptions.modeOverride
       : (supportedModes.has(retryUserMessage?.mode) ? retryUserMessage.mode : automaticMode)
-    // The search gate is started early (not awaited): it does not change
-    // paint order, the result is taken just before START is sent.
-    const searchGatePromise = !retryUserMessage
-      && mode === 'chat'
-      && !actionOptions?.modeOverride
-      && draftAttachments.length === 0
-      && !canReusePreviousImage
-      && autoDetectedUrls.length === 0
-      && !autoWebSearch
-      && selectedCaptures.length === 0
-      && !/```/.test(userText)
-      ? resolveSearchGate(userText)
-      : null
     const hasModelOverride = getRuntimeModelCatalog().some(model => model.modelId === actionOptions?.modelOverride)
     let requestModel = hasModelOverride
       ? actionOptions.modelOverride
@@ -4312,20 +4278,6 @@ function App() {
       }
     })
 
-    // After paint: if the gate said "search" and the mode is still chat it
-    // is upgraded to research. When there is no URL the context is not
-    // recomputed; only the mode and the search context are updated.
-    if (searchGatePromise && mode === 'chat') {
-      const gateVerdict = await searchGatePromise
-      if (gateVerdict === true) {
-        mode = 'web'
-        webContext.kind = 'search'
-        userMsg.mode = 'web'
-        generation.mode = 'web'
-        void recordToolUsage('search')
-      }
-    }
-
     const persistLocalStartFailure = async (errorCode = 'generation_failed') => {
       const storedSession = sessionsRef.current.find(session => session.id === requestSessionId)
       if (storedSession) {
@@ -4469,7 +4421,7 @@ function App() {
         }
       }
     }
-  }, [input, attachments, appConfig, selectedModel, selectedProvider, pageCaptures, preparedCommand, requestContext, finalizeGeneration, handleGenerationState, mergeSessionMessages, persistSessionMessagesFromLatestStorage, resolveSessionTitle, setGenerating, stickToBottomOnNextRender, stopAssistantDisplayQueue, t])
+  }, [input, attachments, appConfig, selectedModel, selectedProvider, webSearchEnabled, pageCaptures, preparedCommand, requestContext, finalizeGeneration, handleGenerationState, mergeSessionMessages, persistSessionMessagesFromLatestStorage, resolveSessionTitle, setGenerating, stickToBottomOnNextRender, stopAssistantDisplayQueue, t])
 
   handleSendRef.current = handleSend
 
@@ -5176,6 +5128,16 @@ function App() {
     }
   }
 
+  const handleToggleWebSearch = () => {
+    setWebSearchEnabled(current => {
+      const next = !current
+      if (chrome && chrome.storage) {
+        void enqueueStorageWrite({ webSearchEnabled: next })
+      }
+      return next
+    })
+  }
+
   return (
     <div
       className="hera-panel relative flex h-screen min-h-0 min-w-0 flex-col overflow-hidden text-foreground"
@@ -5601,6 +5563,18 @@ function App() {
                 className={getQuickActionClass()}
               >
                 <Link2 className="h-4 w-4" />
+              </button>
+              <button
+                type="button"
+                data-testid="web-search-toggle"
+                aria-pressed={webSearchEnabled}
+                title={t(webSearchEnabled ? 'chat.quick_actions.web_search_active_tooltip' : 'chat.quick_actions.web_search_tooltip')}
+                aria-label={t(webSearchEnabled ? 'chat.quick_actions.web_search_active_tooltip' : 'chat.quick_actions.web_search_tooltip')}
+                onClick={handleToggleWebSearch}
+                disabled={isGenerating || dictationPhase !== 'idle'}
+                className={getQuickActionClass(webSearchEnabled)}
+              >
+                <Globe className="h-4 w-4" />
               </button>
             </div>
 

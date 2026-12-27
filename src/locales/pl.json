@@ -488,7 +488,9 @@
       "ocr_tooltip": "Wyodrębnij tekst z obrazu",
       "translate_tooltip": "Przetłumacz zaznaczony tekst lub obraz",
       "summarize_tooltip": "Podsumuj zawartość",
-      "explain_tooltip": "Wyjaśnij zawartość"
+      "explain_tooltip": "Wyjaśnij zawartość",
+      "web_search_tooltip": "Włącz wyszukiwanie w sieci",
+      "web_search_active_tooltip": "Wyszukiwanie w sieci włączone (kliknij, aby wyłączyć)"
     },
     "auto_clean": {
       "summary_off": "Auto-czyszczenie: Wył.",

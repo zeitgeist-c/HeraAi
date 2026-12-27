@@ -488,7 +488,9 @@
       "ocr_tooltip": "Извлечь текст с изображения",
       "translate_tooltip": "Перевести выделенный текст или изображение",
       "summarize_tooltip": "Кратко изложить содержимое",
-      "explain_tooltip": "Объяснить содержимое"
+      "explain_tooltip": "Объяснить содержимое",
+      "web_search_tooltip": "Включить веб-поиск",
+      "web_search_active_tooltip": "Веб-поиск включён (нажмите, чтобы выключить)"
     },
     "auto_clean": {
       "summary_off": "Автоочистка: Выкл.",

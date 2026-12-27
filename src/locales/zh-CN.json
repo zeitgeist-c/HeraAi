@@ -488,7 +488,9 @@
       "ocr_tooltip": "从图片中提取文字",
       "translate_tooltip": "翻译选中的文字或图片",
       "summarize_tooltip": "总结内容",
-      "explain_tooltip": "解释内容"
+      "explain_tooltip": "解释内容",
+      "web_search_tooltip": "启用网页搜索",
+      "web_search_active_tooltip": "网页搜索已开启（点击关闭）"
     },
     "auto_clean": {
       "summary_off": "自动清理：关闭",
